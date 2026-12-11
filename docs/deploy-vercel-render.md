@@ -99,6 +99,24 @@ default permissions, roles, departments, tea items and settings; it never overwr
    (live connection to Render) and, if push is on, a phone notification arrives ([push-notifications.md](push-notifications.md)).
 3. Browser developer tools → Network: `/api/...` requests go to the Vercel address, `socket.io` to Render.
 
+## Keeping the API awake (optional)
+
+An UptimeRobot free HTTP(s) monitor on `https://<service>.onrender.com/api/health`, checked every 5 minutes,
+stops the free service from sleeping and emails you when it is down. The health endpoint only reports whether
+the database connection is open, so the checks cost almost nothing. Ping Render directly, not the Vercel address.
+
+Render's 750 free instance hours a month are shared by every free service in the workspace. One service awake
+all month uses about 744 hours, so with other free services in the same workspace the hours can run out before
+the month ends, and Render then suspends all of them until the 1st. Check **Billing → Free Instance Hours** and
+pause the monitor if needed, or move the API to a paid instance (which never sleeps).
+
 ## Updating
 
-Pushing to `phase-1-architecture` redeploys both (Render `autoDeploy`, Vercel Git integration).
+Pushing to `phase-1-architecture` redeploys the web app on Vercel (its production branch is set to it).
+Render redeploys by itself only when its GitHub app can see the repository from the Render account; if the
+service was connected by public repository URL instead, open the service in Render and use **Manual Deploy →
+Deploy latest commit** after each push.
+
+If a local seed or `admin:create` against Atlas fails with `querySrv ECONNREFUSED`, the computer's DNS resolver
+refuses SRV lookups. Run it on another network, or point that one Node process at public DNS
+(`NODE_OPTIONS=--require <file that calls require('node:dns').setServers(['1.1.1.1'])>`).
