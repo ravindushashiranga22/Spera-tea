@@ -222,7 +222,7 @@ function RoleDetail({ r, reloadRole }: { r: Role; reloadRole: () => void }) {
             <p className="text-sm text-muted-foreground">{t.roles.noHolders}</p>
           ) : (
             <>
-              <Table>
+              <Table data-stack>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t.people.colName}</TableHead>
@@ -237,8 +237,8 @@ function RoleDetail({ r, reloadRole }: { r: Role; reloadRole: () => void }) {
                         <div className="font-medium">{u.fullName}</div>
                         <div className="text-xs text-muted-foreground">{u.email}</div>
                       </TableCell>
-                      <TableCell>{u.department ? localized(u.department.name, u.department.nameI18n) : "—"}</TableCell>
-                      <TableCell>
+                      <TableCell data-label={t.people.colDepartment}>{u.department ? localized(u.department.name, u.department.nameI18n) : "—"}</TableCell>
+                      <TableCell data-label={t.common.status}>
                         <StatusBadge active={u.status === "ACTIVE"} />
                       </TableCell>
                     </TableRow>

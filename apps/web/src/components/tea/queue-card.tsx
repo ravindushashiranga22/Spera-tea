@@ -91,7 +91,7 @@ export function QueueCard({
       className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs", waitingLong && "border-amber-400")}
     >
       <header className="flex items-start justify-between gap-2">
-        <button type="button" className="min-w-0 text-left" onClick={() => onOpen(r)}>
+        <button type="button" className="min-h-11 min-w-0 text-left sm:min-h-0" onClick={() => onOpen(r)}>
           <h3 id={`req-${r.id}`} className="font-semibold underline-offset-4 hover:underline">
             #{r.requestNo} · {r.requester.fullName}
           </h3>
@@ -123,14 +123,15 @@ export function QueueCard({
           {ago(r.createdAt, now, t, locale)}
           {r.assignedTo && ` · ${r.assignedTo.fullName}`}
         </span>
-        <div className="flex gap-2">
+        {/* Phones: full-width buttons, the main action wider, with a clear gap from Reject. */}
+        <div className="flex w-full gap-3 sm:w-auto sm:gap-2">
           {r.status === "PENDING" && can("REJECT_TEA_REQUEST") && (
-            <Button variant="outline" size="sm" className="border-destructive/40 text-destructive hover:bg-destructive/10" disabled={busy} onClick={() => onReject(r)}>
+            <Button variant="outline" size="sm" className="flex-1 border-destructive/40 text-destructive hover:bg-destructive/10 sm:flex-none" disabled={busy} onClick={() => onReject(r)}>
               <X aria-hidden /> {t.shop.reject}
             </Button>
           )}
           {next && can(next.permission) && (
-            <Button size="sm" className={next.tone} disabled={busy} onClick={advance}>
+            <Button size="sm" className={cn("flex-[2] sm:flex-none", next.tone)} disabled={busy} onClick={advance}>
               {busy ? <Loader2 className="animate-spin" aria-hidden /> : <next.icon aria-hidden />}
               {t.shop[next.label]}
             </Button>

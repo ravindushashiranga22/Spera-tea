@@ -57,7 +57,7 @@ function Roles() {
         <EmptyState icon={ShieldCheck} title={t.roles.none} />
       ) : (
         <div className="overflow-x-auto rounded-xl border">
-          <Table>
+          <Table data-stack>
             <TableHeader>
               <TableRow>
                 <TableHead>{t.roles.colRole}</TableHead>
@@ -70,14 +70,14 @@ function Roles() {
               {list.data.items.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>
-                    <Link href={`/admin/roles/${r.id}`} className="font-medium underline-offset-4 hover:underline">
+                    <Link href={`/admin/roles/${r.id}`} className="inline-flex min-h-11 min-w-11 items-center font-medium underline-offset-4 hover:underline sm:min-h-0">
                       {r.name}
                     </Link>
                     {r.description && <div className="text-xs text-muted-foreground">{r.description}</div>}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{r.permissionCodes.length}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.userCount ?? 0}</TableCell>
-                  <TableCell>
+                  <TableCell data-label={t.roles.colPrivileges} className="text-right tabular-nums">{r.permissionCodes.length}</TableCell>
+                  <TableCell data-label={t.roles.colEmployees} className="text-right tabular-nums">{r.userCount ?? 0}</TableCell>
+                  <TableCell data-label={t.common.status}>
                     <div className="flex flex-wrap gap-1">
                       <StatusBadge active={r.isActive} />
                       {r.selfRegistration && <Badge variant="outline">{t.roles.signUp}</Badge>}

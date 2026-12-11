@@ -112,7 +112,7 @@ function Permissions() {
               aria-selected={view === id}
               onClick={() => setView(id)}
               className={cn(
-                "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                "flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors sm:min-h-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 view === id ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -184,7 +184,7 @@ function Permissions() {
                 />
               </div>
             </div>
-            <Table>
+            <Table data-stack>
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">{t.access.privilege}</TableHead>
@@ -208,7 +208,7 @@ function Permissions() {
                       </TableCell>
                       {!section && <TableCell className="hidden text-sm text-muted-foreground md:table-cell">{sectionOf(p.code) && sectionTitle(t, sectionOf(p.code)!)}</TableCell>}
                       {canSeeRoles && (
-                        <TableCell>
+                        <TableCell data-label={t.access.rolesWithAccess}>
                           <RoleChips roles={rolesWith(p.code)} onOpen={canEdit ? () => setAccess(p) : undefined} />
                         </TableCell>
                       )}

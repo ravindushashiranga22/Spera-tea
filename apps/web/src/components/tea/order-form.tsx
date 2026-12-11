@@ -83,7 +83,7 @@ export function OrderForm({
         {error ? (
           <ErrorState message={error.message} onRetry={onRetry} />
         ) : !menu ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2" aria-busy="true" aria-label={t.tea.loadingMenu}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1 2xl:grid-cols-2" aria-busy="true" aria-label={t.tea.loadingMenu}>
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-20" />
             ))}
@@ -91,7 +91,7 @@ export function OrderForm({
         ) : menu.length === 0 ? (
           <EmptyState icon={Coffee} title={t.tea.menuEmpty} description={t.tea.menuEmptyText} />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2" aria-label={t.tea.teaMenu}>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1 2xl:grid-cols-2" aria-label={t.tea.teaMenu}>
             {menu.map((item) => {
               const name = localized(item.name, item.nameI18n)
               const description = localized(item.description, item.descriptionI18n)
@@ -101,7 +101,7 @@ export function OrderForm({
                 <li
                   key={item.id}
                   className={cn(
-                    "flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors",
+                    "flex min-w-0 items-center justify-between gap-3 rounded-xl border p-3 transition-colors",
                     q > 0 && "border-primary bg-primary/5",
                     blocked && "opacity-60",
                   )}

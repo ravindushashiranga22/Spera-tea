@@ -10,9 +10,9 @@ import { useI18n } from "@/i18n/provider"
 /** A headline number. Used instead of a chart when one value is the whole story. */
 export function StatTile({ label, value, hint, icon: Icon }: { label: string; value: React.ReactNode; hint?: React.ReactNode; icon?: LucideIcon }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border bg-card p-4">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        {Icon && <Icon className="size-4" aria-hidden />}
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-3 sm:p-4">
+      <div className="flex items-start gap-2 text-sm [overflow-wrap:anywhere] text-muted-foreground">
+        {Icon && <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />}
         {label}
       </div>
       <div className="text-2xl font-semibold tabular-nums">{value ?? <Skeleton className="h-8 w-16" />}</div>
@@ -71,7 +71,8 @@ export function RequestsBarChart({ title, data, height = 160 }: { title: string;
           </div>
         </div>
       </div>
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>{title}</caption>
         <thead>
           <tr>
@@ -94,6 +95,7 @@ export function RequestsBarChart({ title, data, height = 160 }: { title: string;
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   )
 }

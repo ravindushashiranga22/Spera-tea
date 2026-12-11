@@ -52,11 +52,11 @@ function AuditTable() {
   return (
     <>
       <PageHeader title={t.audit.title} description={t.audit.text} />
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex flex-col gap-1">
+      <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
+        <div className="col-span-2 flex flex-col gap-1">
           <Label id="action-label">{t.audit.action}</Label>
           <Select value={action} onValueChange={reset(setAction)}>
-            <SelectTrigger aria-labelledby="action-label" className="w-60">
+            <SelectTrigger aria-labelledby="action-label" className="w-full sm:w-60">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -71,11 +71,11 @@ function AuditTable() {
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="audit-from">{t.reports.from}</Label>
-          <Input id="audit-from" type="date" value={fromDay} onChange={(e) => reset(setFromDay)(e.target.value)} className="w-40" />
+          <Input id="audit-from" type="date" value={fromDay} onChange={(e) => reset(setFromDay)(e.target.value)} className="w-full sm:w-40" />
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="audit-to">{t.reports.to}</Label>
-          <Input id="audit-to" type="date" value={toDay} onChange={(e) => reset(setToDay)(e.target.value)} className="w-40" />
+          <Input id="audit-to" type="date" value={toDay} onChange={(e) => reset(setToDay)(e.target.value)} className="w-full sm:w-40" />
         </div>
       </div>
       {badRange && <p className="text-sm text-destructive">{t.audit.badRange}</p>}
@@ -89,7 +89,7 @@ function AuditTable() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border">
-            <Table>
+            <Table data-stack>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.audit.when}</TableHead>
@@ -106,8 +106,8 @@ function AuditTable() {
                       <TableCell className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {dateTime(e.createdAt)}
                       </TableCell>
-                      <TableCell className="text-sm">{e.actor?.fullName ?? <span className="text-muted-foreground">{t.audit.system}</span>}</TableCell>
-                      <TableCell>
+                      <TableCell data-label={t.audit.who} className="text-sm">{e.actor?.fullName ?? <span className="text-muted-foreground">{t.audit.system}</span>}</TableCell>
+                      <TableCell data-label={t.audit.action}>
                         <div className="text-sm font-medium">{actionLabel(e.action, t)}</div>
                         {e.targetType && (
                           <div className="text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ function AuditTable() {
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="max-w-md text-xs break-words whitespace-normal">
+                      <TableCell data-label={t.audit.changes} className="max-w-md text-xs break-words whitespace-normal">
                         {lines.length === 0 ? (
                           <span className="text-muted-foreground">—</span>
                         ) : (

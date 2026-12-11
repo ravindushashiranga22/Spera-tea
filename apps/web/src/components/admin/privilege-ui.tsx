@@ -98,7 +98,7 @@ export function AreaTabs({
   const tr = useT()
   const tabs = [{ id: ALL_TAB, title: tr.access.all }, ...PRIVILEGE_SECTIONS.map((s) => ({ id: s.id, title: sectionTitle(tr, s) }))]
   return (
-    <div role="tablist" aria-label={label ?? tr.access.areas} className="flex w-full gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1 sm:w-fit">
+    <div role="tablist" aria-label={label ?? tr.access.areas} className="flex w-full max-w-full gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1 sm:w-fit">
       {tabs.map((t) => {
         const active = t.id === value
         return (
@@ -109,7 +109,7 @@ export function AreaTabs({
             aria-selected={active}
             onClick={() => onChange(t.id)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              "flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors sm:min-h-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               active ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >

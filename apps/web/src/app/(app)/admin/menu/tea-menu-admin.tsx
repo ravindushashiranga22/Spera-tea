@@ -68,7 +68,7 @@ function Menu() {
         <EmptyState icon={Coffee} title={t.menu.empty} description={t.menu.emptyText} />
       ) : (
         <div className="overflow-x-auto rounded-xl border">
-          <Table>
+          <Table data-stack>
             <TableHeader>
               <TableRow>
                 <TableHead>{t.menu.colItem}</TableHead>
@@ -94,20 +94,20 @@ function Menu() {
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t.menu.colOnMenu}>
                     <div className="flex items-center gap-2">
                       <Switch checked={item.isActive} onCheckedChange={() => toggle(item, "isActive")} aria-label={t.menu.onMenuLabel(item.name)} />
                       {!item.isActive && <Badge variant="outline">{t.menu.hidden}</Badge>}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t.menu.colInStock}>
                     <div className="flex items-center gap-2">
                       <Switch checked={item.isAvailable} onCheckedChange={() => toggle(item, "isAvailable")} aria-label={t.menu.inStockLabel(item.name)} />
                       {!item.isAvailable && <Badge variant="outline">{t.menu.outOfStock}</Badge>}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{item.maxQuantityPerRequest}</TableCell>
-                  <TableCell className="text-right tabular-nums">{item.sortOrder}</TableCell>
+                  <TableCell data-label={t.menu.colMax} className="text-right tabular-nums">{item.maxQuantityPerRequest}</TableCell>
+                  <TableCell data-label={t.menu.colPosition} className="text-right tabular-nums">{item.sortOrder}</TableCell>
                   <TableCell>
                     <Button variant="ghost" size="sm" onClick={() => setEditing(item)}>
                       {t.common.edit}
@@ -206,7 +206,7 @@ function TeaItemDialog({ value, onClose, onSaved }: { value: TeaItem | "new" | n
             <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
               <legend className="px-1 text-sm font-medium">{t.common.translations}</legend>
               <p className="-mt-1 text-xs text-muted-foreground">{t.common.translationsHint}</p>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="item-name-si">{t.menu.nameSi}</FieldLabel>
                   <Input id="item-name-si" lang="si" placeholder="කිරි තේ" maxLength={LIMITS.teaItemNameMax} {...form.register("nameSi")} />

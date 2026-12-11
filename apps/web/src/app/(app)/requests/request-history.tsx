@@ -100,7 +100,7 @@ function History_() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border">
-            <Table>
+            <Table data-stack>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.tea.colRequest}</TableHead>
@@ -116,15 +116,15 @@ function History_() {
                 {list.data.items.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>
-                      <button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => setDetail(r)}>
+                      <button type="button" className="inline-flex min-h-11 min-w-11 items-center font-medium underline-offset-4 hover:underline sm:min-h-0" onClick={() => setDetail(r)}>
                         #{r.requestNo}
                       </button>
                     </TableCell>
-                    <TableCell className="max-w-64 truncate">{itemsSummary(r.items)}</TableCell>
-                    <TableCell>
+                    <TableCell data-label={t.tea.colItems} className="sm:max-w-64 sm:truncate">{itemsSummary(r.items)}</TableCell>
+                    <TableCell data-label={t.common.status}>
                       <RequestStatusBadge status={r.status} />
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell data-label={t.tea.colPlaced} className="text-xs text-muted-foreground">
                       {dateTime(r.createdAt)}
                     </TableCell>
                     <TableCell>

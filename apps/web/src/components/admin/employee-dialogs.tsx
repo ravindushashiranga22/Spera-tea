@@ -100,7 +100,7 @@ export function EmployeeFormDialog({
         </DialogHeader>
         <form onSubmit={onSubmit} noValidate id="employee-form">
           <FieldGroup>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {text("fullName", t.people.fullName)}
               {text("employeeId", t.people.colEmployeeId)}
             </div>
@@ -127,7 +127,7 @@ export function EmployeeFormDialog({
               />
               <FieldError errors={errors.departmentId ? [{ message: t.people.chooseDepartment }] : []} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {text("jobTitle", t.people.jobTitle)}
               {text("phone", t.people.phone, "tel")}
             </div>
@@ -161,7 +161,7 @@ function RoleChecklist({ roles, value, onChange }: { roles: Role[]; value: strin
   return (
     <FieldSet>
       <FieldLegend variant="label">{t.people.roles}</FieldLegend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {roles.map((r) => {
           const id = `role-${r.id}`
           return (

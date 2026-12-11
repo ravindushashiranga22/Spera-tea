@@ -109,7 +109,7 @@ function Board() {
         </Select>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {columns.map((c) => (
           <section key={c.id} aria-label={c.title} className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-3">
             <header className="flex items-baseline justify-between px-1">
@@ -152,7 +152,7 @@ function Board() {
           <ul className="flex flex-col divide-y rounded-xl border">
             {done.data.items.map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => setDetail(r)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm">
+                <button type="button" onClick={() => setDetail(r)} className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm">
                   <span className="min-w-0 truncate">
                     <span className="font-medium">#{r.requestNo}</span> · {r.requester.fullName} · {itemsSummary(r.items)}
                   </span>

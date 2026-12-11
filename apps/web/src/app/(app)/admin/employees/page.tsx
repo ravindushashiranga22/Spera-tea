@@ -200,7 +200,7 @@ function Employees() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border">
-            <Table>
+            <Table data-stack>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.people.colName}</TableHead>
@@ -223,10 +223,10 @@ function Employees() {
                         <div className="font-medium">{e.fullName}</div>
                         <div className="text-xs text-muted-foreground">{e.email}</div>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{e.employeeId}</TableCell>
-                      <TableCell>{e.department ? localized(e.department.name, e.department.nameI18n) : "—"}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
+                      <TableCell data-label={t.people.colEmployeeId} className="font-mono text-xs">{e.employeeId}</TableCell>
+                      <TableCell data-label={t.people.colDepartment}>{e.department ? localized(e.department.name, e.department.nameI18n) : "—"}</TableCell>
+                      <TableCell data-label={t.people.colRoles}>
+                        <div className="flex flex-wrap justify-end gap-1 sm:justify-start">
                           {e.roles.length === 0 && <span className="text-xs text-muted-foreground">{t.common.none}</span>}
                           {e.roles.map((r) => (
                             <Badge key={r.id} variant={r.isActive ? "secondary" : "outline"}>
@@ -235,7 +235,7 @@ function Employees() {
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t.common.status}>
                         {e.status === "PENDING" ? (
                           <Badge className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" variant="outline">
                             {t.people.waitingApproval}
@@ -245,11 +245,11 @@ function Employees() {
                         )}
                         {e.mustChangePassword && <div className="mt-1 text-xs text-muted-foreground">{t.people.temporaryPassword}</div>}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell data-label={t.people.colLastSignIn} className="text-xs text-muted-foreground">
                         {e.lastLoginAt ? dateTime(e.lastLoginAt) : t.common.never}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-1">
                           {e.status === "PENDING" && (
                             <>
                               <Button size="sm" onClick={() => setApproving(e)} aria-label={t.people.approveName(e.fullName)}>

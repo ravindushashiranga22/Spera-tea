@@ -68,7 +68,7 @@ export function EmployeeDashboard() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         {canOrder ? (
           <OrderForm menu={menu.data} error={menu.error} onRetry={menu.reload} onPlaced={refreshLists} />
         ) : (
@@ -93,7 +93,7 @@ export function EmployeeDashboard() {
                   open.data.items.map((r) => (
                     <div key={r.id} className="flex flex-col gap-3 rounded-xl border p-3">
                       <div className="flex items-start justify-between gap-2">
-                        <button type="button" className="text-left" onClick={() => setDetail(r)}>
+                        <button type="button" className="min-h-11 text-left sm:min-h-0" onClick={() => setDetail(r)}>
                           <span className="block text-sm font-medium underline-offset-4 hover:underline">#{r.requestNo}</span>
                           <span className="block text-sm text-muted-foreground">{itemsSummary(r.items)}</span>
                         </button>
@@ -133,7 +133,7 @@ export function EmployeeDashboard() {
                   <ul className="flex flex-col divide-y">
                     {recent.data.items.map((r) => (
                       <li key={r.id}>
-                        <button type="button" onClick={() => setDetail(r)} className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm">
+                        <button type="button" onClick={() => setDetail(r)} className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left text-sm">
                           <span className="min-w-0 truncate">
                             #{r.requestNo} · {itemsSummary(r.items)}
                           </span>

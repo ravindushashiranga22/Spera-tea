@@ -103,11 +103,11 @@ function ReportsView() {
     <>
       <PageHeader title={t.reports.title} description={t.reports.text} />
 
-      <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t.reports.filters}>
+      <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap" role="group" aria-label={t.reports.filters}>
         <div className="flex flex-col gap-1">
           <Label id="period-label">{t.reports.period}</Label>
           <Select value={preset} onValueChange={(v) => setPreset(v as Preset)}>
-            <SelectTrigger aria-labelledby="period-label" className="w-40">
+            <SelectTrigger aria-labelledby="period-label" className="w-full sm:w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -123,18 +123,18 @@ function ReportsView() {
           <>
             <div className="flex flex-col gap-1">
               <Label htmlFor="report-from">{t.reports.from}</Label>
-              <Input id="report-from" type="date" value={custom[0]} max={custom[1]} onChange={(e) => setCustom([e.target.value, custom[1]])} className="w-40" />
+              <Input id="report-from" type="date" value={custom[0]} max={custom[1]} onChange={(e) => setCustom([e.target.value, custom[1]])} className="w-full sm:w-40" />
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="report-to">{t.reports.to}</Label>
-              <Input id="report-to" type="date" value={custom[1]} min={custom[0]} max={localDay()} onChange={(e) => setCustom([custom[0], e.target.value])} className="w-40" />
+              <Input id="report-to" type="date" value={custom[1]} min={custom[0]} max={localDay()} onChange={(e) => setCustom([custom[0], e.target.value])} className="w-full sm:w-40" />
             </div>
           </>
         )}
         <div className="flex flex-col gap-1">
           <Label id="step-label">{t.reports.groupBy}</Label>
           <Select value={granularity} onValueChange={(v) => setGranularity(v as ReportGranularity | typeof AUTO)}>
-            <SelectTrigger aria-labelledby="step-label" className="w-36">
+            <SelectTrigger aria-labelledby="step-label" className="w-full sm:w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -145,10 +145,10 @@ function ReportsView() {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="col-span-2 flex flex-col gap-1">
           <Label id="dept-label">{t.reports.department}</Label>
           <Select value={departmentId} onValueChange={setDepartmentId}>
-            <SelectTrigger aria-labelledby="dept-label" className="w-48">
+            <SelectTrigger aria-labelledby="dept-label" className="w-full sm:w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -165,7 +165,7 @@ function ReportsView() {
       {!validRange && <p className="text-sm text-destructive">{t.reports.badRange}</p>}
 
       {summary.error && <ErrorState message={summary.error.message} onRetry={summary.reload} />}
-      <section aria-label={t.reports.totals} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section aria-label={t.reports.totals} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <StatTile label={t.reports.requests} value={s?.requests.total} />
         <StatTile label={t.reports.delivered} value={s?.requests.delivered} />
         <StatTile label={t.reports.cupsDelivered} value={s?.cupsDelivered} />
@@ -182,7 +182,7 @@ function ReportsView() {
         )}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <ReportTable
           title={t.reports.consumption}
           description={t.reports.consumptionText}
@@ -274,7 +274,7 @@ function ReportTable({
         <p className="py-4 text-sm text-muted-foreground">{empty}</p>
       ) : (
         <div className="overflow-x-auto">
-          <Table>
+          <Table data-stack>
             <TableHeader>
               <TableRow>
                 {head.map((h, i) => (
@@ -288,7 +288,7 @@ function ReportTable({
               {rows.map((r, i) => (
                 <TableRow key={i}>
                   {r.map((cell, j) => (
-                    <TableCell key={j} className={numeric[j] ? "text-right tabular-nums" : j === 0 ? "font-medium" : typeof cell === "object" ? "w-24" : undefined}>
+                    <TableCell key={j} data-label={j > 0 ? head[j] || undefined : undefined} className={numeric[j] ? "text-right tabular-nums" : j === 0 ? "font-medium" : typeof cell === "object" ? "w-24" : undefined}>
                       {cell}
                     </TableCell>
                   ))}

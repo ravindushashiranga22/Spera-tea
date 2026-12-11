@@ -65,7 +65,7 @@ function Departments() {
         <EmptyState icon={Building2} title={t.departments.none} />
       ) : (
         <div className="overflow-x-auto rounded-xl border">
-          <Table>
+          <Table data-stack>
             <TableHeader>
               <TableRow>
                 <TableHead>{t.departments.colDepartment}</TableHead>
@@ -83,7 +83,7 @@ function Departments() {
                     {(d.nameI18n?.si || d.nameI18n?.ta) && <div className="text-xs text-muted-foreground">{[d.name, d.nameI18n?.si, d.nameI18n?.ta].filter(Boolean).join(" · ")}</div>}
                     {d.description && <div className="text-xs text-muted-foreground">{d.description}</div>}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t.departments.colActive}>
                     <div className="flex items-center gap-2">
                       <Switch checked={d.isActive} onCheckedChange={() => toggle(d)} aria-label={t.departments.activeLabel(d.name)} />
                       <StatusBadge active={d.isActive} activeLabel={t.common.active} inactiveLabel={t.common.inactive} />
@@ -148,7 +148,7 @@ function DepartmentDialog({ value, onClose, onSaved }: { value: Department | "ne
               <Input id="dept-name" {...form.register("name")} />
               <FieldError errors={[errors.name]} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="dept-name-si">{t.departments.nameSi}</FieldLabel>
                 <Input id="dept-name-si" lang="si" {...form.register("nameI18n.si")} />

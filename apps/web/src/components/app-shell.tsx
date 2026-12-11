@@ -2,17 +2,20 @@
 
 import { Coffee, KeyRound, LogOut, Menu } from "lucide-react"
 import Link from "next/link"
+import { useTheme } from "next-themes"
 import { usePathname, useRouter } from "next/navigation"
 import { useAuth } from "@/components/auth/auth-provider"
 import { usePendingSignups } from "@/components/admin/pending-signups"
 import { ConnectionStatus, NotificationBell } from "@/components/notifications/notification-bell"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { THEME_OPTIONS, ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -24,6 +27,8 @@ import { LanguageSwitcher } from "@/components/language-switcher"
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { me, logout } = useAuth()
   const t = useT()
+  const { theme, setTheme } = useTheme()
+  const themeLabels = { light: t.nav.themeLight, dark: t.nav.themeDark, system: t.nav.themeSystem }
   const pathname = usePathname()
   const router = useRouter()
   const items = visibleNav(me?.permissions ?? [])
@@ -86,8 +91,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between gap-2 border-b px-4">
-          <div className="flex items-center gap-2 md:hidden">
+        <header className="flex h-14 items-center justify-between gap-1 border-b px-2 sm:gap-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-1 md:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label={t.nav.openNavigation}>
@@ -103,31 +108,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <span className="font-semibold">Spera Tea</span>
+            <span className="truncate font-semibold">Spera Tea</span>
           </div>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center sm:gap-1">
             <ConnectionStatus />
             <LanguageSwitcher />
-            <ThemeToggle />
+            {/* On phones the theme choice lives in the account menu, so the header stays uncrowded. */}
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
             <NotificationBell />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="gap-2" aria-label={t.nav.accountMenu}>
+                <Button variant="ghost" className="gap-2 px-2" aria-label={t.nav.accountMenu}>
                   <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
                     {initials}
                   </span>
                   <span className="hidden text-sm sm:inline">{me?.fullName}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-1rem)]">
                 <DropdownMenuLabel className="flex flex-col">
                   <span>{me?.fullName}</span>
-                  <span className="text-xs font-normal text-muted-foreground">{me?.email}</span>
+                  <span className="text-xs font-normal break-all text-muted-foreground">{me?.email}</span>
                   <span className="text-xs font-normal text-muted-foreground">
                     {[me?.department ? me.department.name : undefined, ...(me?.roles.map((r) => r.name) ?? [])].filter(Boolean).join(" · ")}
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <div className="sm:hidden">
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t.nav.theme}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
+                    {THEME_OPTIONS.map(({ value, icon: Icon }) => (
+                      <DropdownMenuRadioItem key={value} value={value}>
+                        <Icon className="size-4" aria-hidden />
+                        {themeLabels[value]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                </div>
                 <DropdownMenuItem onSelect={() => router.push("/change-password")}>
                   <KeyRound /> {t.nav.changePassword}
                 </DropdownMenuItem>

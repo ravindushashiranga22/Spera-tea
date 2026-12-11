@@ -166,7 +166,7 @@ export function PrivilegeEditor({
           </p>
         )}
 
-        <Table>
+        <Table data-stack>
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">{t.access.privilege}</TableHead>
@@ -193,13 +193,13 @@ export function PrivilegeEditor({
                       <PrivilegeCell code={code} description={descriptions.get(code)} />
                     </TableCell>
                     {!section && <TableCell className="hidden text-sm text-muted-foreground md:table-cell">{sectionOf(code) && sectionTitle(t, sectionOf(code)!)}</TableCell>}
-                    <TableCell>
+                    <TableCell data-label={t.common.status}>
                       <span className="flex items-center gap-1.5">
                         {status(code)}
                         {locked && canEdit && <Lock className="size-3 text-muted-foreground" aria-label={t.access.notHeld} />}
                       </span>
                     </TableCell>
-                    <TableCell className="pr-4 text-right">
+                    <TableCell data-label={t.access.access} className="pr-4 text-right">
                       <Switch checked={on} disabled={locked} aria-label={privilegeTitle(t, code)} onCheckedChange={(v) => toggle(code, v)} />
                     </TableCell>
                   </TableRow>
@@ -213,11 +213,12 @@ export function PrivilegeEditor({
       {canEdit && (
         <div
           className={cn(
-            "sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 shadow-lg",
-            dirty ? "bg-background" : "bg-background/80",
+            "bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-background px-4 py-3",
+            // Pinned to the bottom only while there is something to save, so it never covers the list for nothing.
+            dirty ? "sticky shadow-lg" : "sm:sticky",
           )}
         >
-          <span className="flex-1 text-sm" role="status">
+          <span className="w-full text-sm sm:w-auto sm:flex-1" role="status">
             {dirty ? (
               <>
                 <span className="font-medium">{t.access.unsaved}</span>{" "}
@@ -229,10 +230,10 @@ export function PrivilegeEditor({
               <span className="text-muted-foreground">{t.access.noUnsaved}</span>
             )}
           </span>
-          <Button variant="outline" disabled={!dirty || saving} onClick={() => setDraft(new Set(saved))}>
+          <Button variant="outline" className="flex-1 sm:flex-none" disabled={!dirty || saving} onClick={() => setDraft(new Set(saved))}>
             {t.access.discard}
           </Button>
-          <Button disabled={!dirty || saving} onClick={save}>
+          <Button className="flex-1 sm:flex-none" disabled={!dirty || saving} onClick={save}>
             {saving && <Loader2 className="animate-spin" aria-hidden />}
             {t.access.saveChanges}
           </Button>

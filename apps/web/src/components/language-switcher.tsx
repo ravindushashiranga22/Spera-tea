@@ -22,7 +22,7 @@ export function LanguageSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1.5 px-2" aria-label={t.nav.changeLanguage} title={t.common.language}>
+        <Button variant="ghost" size="sm" className="min-w-11 gap-1.5 px-2" aria-label={t.nav.changeLanguage} title={t.common.language}>
           <Languages className="size-4" aria-hidden />
           <span className="text-xs font-medium">{SHORT[lang]}</span>
         </Button>
@@ -55,7 +55,7 @@ export function LanguageTabs({ className }: { className?: string }) {
           aria-checked={l === lang}
           onClick={() => setLanguage(l)}
           className={cn(
-            "rounded-md px-2.5 py-1 text-xs leading-normal transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            "min-h-11 min-w-11 rounded-md px-3 py-2 text-sm leading-normal sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             l === lang ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
           )}
         >

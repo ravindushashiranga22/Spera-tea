@@ -202,7 +202,7 @@ function HistoryTable({ variant }: { variant: "day" | "range" }) {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border">
-            <Table>
+            <Table data-stack>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.tea.colRequest}</TableHead>
@@ -218,15 +218,15 @@ function HistoryTable({ variant }: { variant: "day" | "range" }) {
                 {list.data.items.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>
-                      <button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => setDetail(r)}>
+                      <button type="button" className="inline-flex min-h-11 min-w-11 items-center font-medium underline-offset-4 hover:underline sm:min-h-0" onClick={() => setDetail(r)}>
                         #{r.requestNo}
                       </button>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t.shop.colEmployee}>
                       {ranged ? (
                         <button
                           type="button"
-                          className="text-left underline-offset-4 hover:underline"
+                          className="min-h-11 text-left underline-offset-4 hover:underline sm:min-h-0"
                           title={t.shop.onlyThisEmployee}
                           onClick={() => reset(setEmployee)({ id: r.requester.id, fullName: r.requester.fullName })}
                         >
@@ -237,13 +237,13 @@ function HistoryTable({ variant }: { variant: "day" | "range" }) {
                       )}
                       <div className="text-xs text-muted-foreground">{r.requester.department.name}</div>
                     </TableCell>
-                    <TableCell className="max-w-56 truncate">{itemsSummary(r.items)}</TableCell>
-                    <TableCell>
+                    <TableCell data-label={t.tea.colItems} className="sm:max-w-56 sm:truncate">{itemsSummary(r.items)}</TableCell>
+                    <TableCell data-label={t.common.status}>
                       <RequestStatusBadge status={r.status} />
                     </TableCell>
-                    <TableCell className="text-sm">{handledBy(r) ?? "—"}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">{ranged ? dateTime(r.createdAt) : time(r.createdAt)}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">{ranged ? dateTime(r.completedAt) : time(r.completedAt)}</TableCell>
+                    <TableCell data-label={t.shop.colHandledBy} className="text-sm">{handledBy(r) ?? "—"}</TableCell>
+                    <TableCell data-label={t.tea.colPlaced} className="text-xs text-muted-foreground tabular-nums">{ranged ? dateTime(r.createdAt) : time(r.createdAt)}</TableCell>
+                    <TableCell data-label={t.shop.colFinished} className="text-xs text-muted-foreground tabular-nums">{ranged ? dateTime(r.completedAt) : time(r.completedAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
