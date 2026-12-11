@@ -1,0 +1,44 @@
+# Spera Tea reverse proxy: HTTPS for the whole app, routing /api and /socket.io to the API, the rest to the web app.
+# DOMAIN comes from deploy/.env. A public name gets a Let's Encrypt certificate automatically;
+# "localhost" uses Caddy's own local CA (testing only).
+{
+	email {$ACME_EMAIL}
+	# Never try to add a local CA to the container's own trust store (only matters for "localhost" tests).
+	skip_install_trust
+	# Access logs are off below; Caddy's own errors still go to stdout (collected by Docker).
+	servers {
+		# HTTP/3 is off: one less protocol to secure and monitor; HTTP/2 serves an office app well.
+		protocols h1 h2
+	}
+}
+
+{$DOMAIN} {
+	tls {
+		# Hybrid post-quantum key exchange first (X25519 + ML-KEM-768, FIPS 203), classic curves as fallback
+		# for older clients. The hybrid stays at least as strong as X25519 even if ML-KEM were broken (ADR-008).
+		curves x25519mlkem768 x25519 secp256r1
+		protocols tls1.2 tls1.3
+	}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Real-time channel. The browser client requests /socket.io (no trailing slash); the API expects /socket.io/.
+	@socket path /socket.io /socket.io/*
+	handle @socket {
+		rewrite /socket.io /socket.io/?{query}
+		reverse_proxy api:4000
+	}
+
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

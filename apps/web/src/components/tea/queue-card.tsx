@@ -1,0 +1,209 @@
+"use client"
+
+import { LIMITS } from "@spera-tea/shared"
+import { Loader2, MessageSquareText, BellRing, Check, Flame, type LucideIcon, PackageCheck, X } from "lucide-react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
+import { useAuth } from "@/components/auth/auth-provider"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+import { Textarea } from "@/components/ui/textarea"
+import { api } from "@/lib/api"
+import type { RequestStatus, TeaRequest } from "@/lib/types"
+import { cn } from "@/lib/utils"
+import { RequestStatusBadge } from "./request-status"
+import { type Dictionary, dictionaries } from "@/i18n/dictionaries"
+import { useI18n, useT } from "@/i18n/provider"
+import { activeDictionary, apiErrorMessage } from "@/i18n/translate"
+import { formatDate } from "@/i18n/dates"
+
+/** The single next step for each open status, and the permission it needs (mirrors the API's status machine). */
+type Step = { to: RequestStatus; label: "accept" | "startPreparing" | "markReady" | "markDelivered"; icon: LucideIcon; tone: string; permission: "ACCEPT_TEA_REQUEST" | "UPDATE_REQUEST_STATUS" }
+const NEXT: Partial<Record<RequestStatus, Step>> = {
+  PENDING: { to: "ACCEPTED", label: "accept", icon: Check, tone: "bg-sky-600 text-white hover:bg-sky-700", permission: "ACCEPT_TEA_REQUEST" },
+  ACCEPTED: { to: "PREPARING", label: "startPreparing", icon: Flame, tone: "bg-violet-600 text-white hover:bg-violet-700", permission: "UPDATE_REQUEST_STATUS" },
+  PREPARING: { to: "READY", label: "markReady", icon: BellRing, tone: "bg-emerald-600 text-white hover:bg-emerald-700", permission: "UPDATE_REQUEST_STATUS" },
+  READY: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, tone: "", permission: "UPDATE_REQUEST_STATUS" },
+}
+
+/** Re-renders every 30 s so "5 min ago" stays current. */
+export function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(t)
+  }, [intervalMs])
+  return now
+}
+
+export function ago(iso: string, now: number, t: Dictionary = dictionaries.en, locale?: string) {
+  const minutes = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000))
+  if (minutes < 1) return t.time.justNow
+  if (minutes < 60) return t.time.minutesAgo(minutes)
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? t.time.hoursMinutesAgo(hours, minutes % 60) : formatDate(new Date(iso), locale ?? "en-GB")
+}
+
+export async function moveRequest(r: TeaRequest, to: RequestStatus, reason?: string) {
+  return api<TeaRequest>(`/tea-requests/${r.id}/status`, {
+    method: "PATCH",
+    body: { status: to, expectedStatus: r.status, ...(reason ? { reason } : {}) },
+  })
+}
+
+export function QueueCard({
+  request: r,
+  now,
+  onChanged,
+  onReject,
+  onOpen,
+}: {
+  request: TeaRequest
+  now: number
+  onChanged: () => void
+  onReject: (r: TeaRequest) => void
+  onOpen: (r: TeaRequest) => void
+}) {
+  const { can } = useAuth()
+  const { t, localized, locale } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const next = NEXT[r.status]
+  const waitingLong = r.status === "PENDING" && now - new Date(r.createdAt).getTime() > 10 * 60_000
+
+  const advance = async () => {
+    if (!next) return
+    setBusy(true)
+    try {
+      await moveRequest(r, next.to)
+      toast.success(t.shop.movedTo(r.requestNo, t.status[next.to]))
+    } catch (err) {
+      toast.error(apiErrorMessage(activeDictionary(), err))
+    } finally {
+      setBusy(false)
+      onChanged()
+    }
+  }
+
+  return (
+    <article
+      aria-labelledby={`req-${r.id}`}
+      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs", waitingLong && "border-amber-400")}
+    >
+      <header className="flex items-start justify-between gap-2">
+        <button type="button" className="min-w-0 text-left" onClick={() => onOpen(r)}>
+          <h3 id={`req-${r.id}`} className="font-semibold underline-offset-4 hover:underline">
+            #{r.requestNo} · {r.requester.fullName}
+          </h3>
+          <p className="truncate text-xs text-muted-foreground">
+            {r.requester.department.name} · {r.requester.employeeId}
+          </p>
+        </button>
+        <RequestStatusBadge status={r.status} />
+      </header>
+
+      <ul className="flex flex-col gap-0.5 text-sm">
+        {r.items.map((i) => (
+          <li key={i.teaItemId} className="flex justify-between gap-2">
+            <span>{localized(i.name, i.nameI18n)}</span>
+            <span className="font-semibold tabular-nums">× {i.quantity}</span>
+          </li>
+        ))}
+      </ul>
+
+      {r.instructions && (
+        <p className="flex gap-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+          <MessageSquareText className="mt-0.5 size-4 shrink-0" aria-label={t.shop.instructions} />
+          <span className="break-words">{r.instructions}</span>
+        </p>
+      )}
+
+      <footer className="flex flex-wrap items-center justify-between gap-2">
+        <span className={cn("text-xs text-muted-foreground", waitingLong && "font-medium text-amber-700 dark:text-amber-300")}>
+          {ago(r.createdAt, now, t, locale)}
+          {r.assignedTo && ` · ${r.assignedTo.fullName}`}
+        </span>
+        <div className="flex gap-2">
+          {r.status === "PENDING" && can("REJECT_TEA_REQUEST") && (
+            <Button variant="outline" size="sm" className="border-destructive/40 text-destructive hover:bg-destructive/10" disabled={busy} onClick={() => onReject(r)}>
+              <X aria-hidden /> {t.shop.reject}
+            </Button>
+          )}
+          {next && can(next.permission) && (
+            <Button size="sm" className={next.tone} disabled={busy} onClick={advance}>
+              {busy ? <Loader2 className="animate-spin" aria-hidden /> : <next.icon aria-hidden />}
+              {t.shop[next.label]}
+            </Button>
+          )}
+        </div>
+      </footer>
+    </article>
+  )
+}
+
+export function RejectDialog({ request, onClose, onDone }: { request: TeaRequest | null; onClose: () => void; onDone: () => void }) {
+  return (
+    <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>{request && <RejectForm key={request.id} request={request} onClose={onClose} onDone={onDone} />}</DialogContent>
+    </Dialog>
+  )
+}
+
+function RejectForm({ request, onClose, onDone }: { request: TeaRequest; onClose: () => void; onDone: () => void }) {
+  const t = useT()
+  const [reason, setReason] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    if (!reason.trim()) {
+      setError(t.shop.reasonHint)
+      return
+    }
+    setBusy(true)
+    try {
+      await moveRequest(request, "REJECTED", reason.trim())
+      toast.success(t.shop.rejected(request.requestNo))
+      onDone()
+    } catch (err) {
+      toast.error(apiErrorMessage(activeDictionary(), err))
+      onDone()
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {t.shop.rejectTitle(request.requestNo, request.requester.fullName)}
+        </DialogTitle>
+        <DialogDescription>{t.shop.rejectText}</DialogDescription>
+      </DialogHeader>
+      <Field data-invalid={!!error}>
+        <FieldLabel htmlFor="reject-reason">{t.shop.reason}</FieldLabel>
+        <Textarea
+          id="reject-reason"
+          rows={2}
+          maxLength={LIMITS.reasonMax}
+          aria-invalid={!!error}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value)
+            setError(null)
+          }}
+        />
+        <FieldDescription>{t.shop.reasonRequired}</FieldDescription>
+        {error && <FieldError>{error}</FieldError>}
+      </Field>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose} disabled={busy}>
+          {t.shop.keepIt}
+        </Button>
+        <Button variant="destructive" onClick={submit} disabled={busy}>
+          {busy && <Loader2 className="animate-spin" aria-hidden />}
+          {t.shop.rejectRequest}
+        </Button>
+      </DialogFooter>
+    </>
+  )
+}

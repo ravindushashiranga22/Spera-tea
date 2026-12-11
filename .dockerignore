@@ -1,0 +1,20 @@
+# Build context hygiene: no secrets, no local builds, nothing the images do not need.
+**/node_modules
+**/.next
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+legacy-cra
+docs
+e2e
+test-results
+playwright-report
+coverage
+deploy/.env
+deploy/backups
+deploy/.test
+**/*.log

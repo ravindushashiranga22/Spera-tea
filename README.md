@@ -1,70 +1,86 @@
-# Getting Started with Create React App
+# Spera Tea – Office Tea Management System
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Internal app where employees order tea, tea makers run the queue in real time, and administrators manage
+employees, dynamic roles/permissions, departments and the menu.
 
-## Available Scripts
+**Status:** All phases (0–8) complete and approved. Production deployment: [docs/deployment.md](docs/deployment.md).
 
-In the project directory, you can run:
+## Repository
 
-### `npm start`
+| Path | What |
+|---|---|
+| `apps/api` | Express + Mongoose API: sessions, RBAC, admin endpoints, OpenAPI at `/api/openapi.json` and Socket.IO at `/socket.io` |
+| `apps/web` | Next.js web app: sign-in, password change, admin pages; proxies `/api/*` to the API |
+| `packages/shared` | Zod schemas, permission catalog, request status machine – shared by api and web |
+| `legacy-cra/` | Original CRA frontend, unchanged, read-only (ADR-002) |
+| `docs/` | [Architecture](docs/architecture.md) · [Database](docs/database.md) · [RBAC](docs/rbac.md) · [API contracts](docs/api-contracts.md) · [Languages](docs/i18n.md) · [ADRs](docs/adr) · [Phase 0 audit](docs/PHASE-0-AUDIT.md) |
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Requirements
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Node.js 24 (`.nvmrc`), npm 11. For a local database: Docker, a MongoDB Atlas dev cluster, or the
+throwaway in-memory database (`npm run db:memory`, no Docker needed).
 
-### `npm test`
+## Getting started
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```powershell
+npm install
+npm test              # builds shared, runs all unit + database tests (in-memory MongoDB replica set)
+```
 
-### `npm run build`
+The first `npm test` downloads a MongoDB server binary (~880 MB) for the in-memory test database.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### Local database
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```powershell
+docker compose up -d mongo      # or, without Docker: npm run db:memory  (data is lost on exit)
+Copy-Item apps/api/.env.example apps/api/.env   # then set PASSWORD_PEPPER (see the file) and MONGODB_URI
+npm run db:migrate    # creates collections and indexes
+npm run db:seed       # permissions, initial roles, departments, menu, settings (idempotent)
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### First administrator
 
-### `npm run eject`
+There is no self-registration. Create the first administrator from the command line; it prints a
+one-time temporary password, which must be changed at first sign-in:
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```powershell
+npm run admin:create -- --email admin@example.com --name "Your Name" --employee-id ADM-001
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### Run the app
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```powershell
+npm run dev -w @spera-tea/api   # API on http://localhost:4000
+npm run dev -w @spera-tea/web   # web on http://localhost:3000 (proxies /api to the API)
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+Open http://localhost:3000 and sign in. Set `APP_ORIGIN` in `apps/api/.env` to the exact address you
+open in the browser; the API rejects state-changing requests from any other origin.
 
-## Learn More
+### Checks
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run e2e                       # Playwright end-to-end (uses the installed Edge; see docs/testing.md)
+npm run perf -w @spera-tea/api    # performance check with a year of data
+bash deploy/smoke-test.sh         # production containers end to end (needs Docker; see docs/deployment.md)
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+What each suite covers: [docs/testing.md](docs/testing.md). Security review: [docs/SECURITY-REVIEW-PHASE-7.md](docs/SECURITY-REVIEW-PHASE-7.md).
 
-### Code Splitting
+## Phase log
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+| Phase | Status |
+|---|---|
+| 0 – Repository audit | Done – [report](docs/PHASE-0-AUDIT.md) |
+| 1 – Architecture and MongoDB design | Done |
+| 2 – Authentication, employees, roles, permissions, departments | Done |
+| 3 – Employee tea request system | Done |
+| 4 – Tea maker dashboard | Done |
+| 5 – Real-time notifications | Done |
+| 6 – Admin dashboard | Done |
+| 7 – Testing and security | Done |
+| 8 – Production deployment | Done – [guide](docs/deployment.md) |

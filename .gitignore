@@ -1,23 +1,40 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+.pnp
 .pnp.js
 
-# testing
-/coverage
+# build output
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
 
-# production
-/build
+# test output
+coverage/
+playwright-report/
+test-results/
 
-# misc
-.DS_Store
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# environment – never commit real values; *.example files are committed
+.env
+.env.*
+!.env.example
 
+# logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+
+# end-to-end run state (generated per run, holds throwaway test passwords)
+e2e/.auth/
+
+# deployment: filled-in settings, local backups, smoke-test scratch
+deploy/.env
+deploy/backups/
+deploy/.test/

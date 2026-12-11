@@ -1,0 +1,35 @@
+# Test overlay for deploy/smoke-test.sh only: replaces MongoDB Atlas with a local MongoDB that still
+# requires TLS (a throwaway CA from .test/certs), and serves https://localhost with Caddy's local CA.
+# Never use on a real server.
+services:
+  mongo:
+    image: mongo:8.0
+    command:
+      - --replSet=rs0
+      - --bind_ip_all
+      - --tlsMode=requireTLS
+      - --tlsCertificateKeyFile=/certs/mongo.pem
+      - --tlsCAFile=/certs/ca.pem
+      - --tlsAllowConnectionsWithoutCertificates
+    volumes:
+      - ./.test/certs:/certs:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --tls --tlsCAFile /certs/ca.pem --host mongo --eval
+          "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }"
+      interval: 3s
+      timeout: 10s
+      retries: 40
+      start_period: 5s
+
+  api:
+    depends_on:
+      mongo: { condition: service_healthy }
+    volumes:
+      - ./.test/certs/ca.pem:/certs/ca.pem:ro
+
+  tools:
+    volumes:
+      - ./.test/certs/ca.pem:/certs/ca.pem:ro

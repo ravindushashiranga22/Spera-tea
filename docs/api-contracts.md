@@ -1,0 +1,136 @@
+# REST API contracts
+
+Base path `/api`. JSON only. Request/response schemas are the Zod schemas exported by
+`@spera-tea/shared` (named in the table); the OpenAPI 3.1 document is generated from them at runtime: `GET /api/openapi.json` (signed-in users; each operation lists its required permissions as `x-permissions-all` / `x-permissions-any`).
+
+## Conventions
+
+- **Auth:** session cookie `tea_sid`. Every endpoint except `POST /auth/login` and `GET /health` requires a
+  valid session for an `ACTIVE` user → otherwise `401 UNAUTHENTICATED`.
+- **Authorization:** the "Permission" column is checked first (`403 FORBIDDEN`); services then apply
+  ownership / status rules.
+- **Validation:** unknown fields are rejected. Invalid input → `400 VALIDATION_ERROR` with `details`.
+- **Ids:** 24-hex ObjectId strings; malformed ids → `400`, unknown → `404 NOT_FOUND`.
+- **Pagination** (all list endpoints): `?page=1&pageSize=20` (max 100), `?sort=field` / `-field`
+  (whitelisted per endpoint). Response: `{ items, page, pageSize, total }` (`paginatedSchema`).
+- **Dates:** ISO-8601 UTC strings.
+- **State-changing requests** must carry an `Origin` header matching the configured app origin.
+
+<a id="errors"></a>
+## Error format (`errorResponseSchema`)
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Human readable", "details": [ { "path": "items.0.quantity", "message": "..." } ], "requestId": "..." } }
+```
+
+| HTTP | code |
+|---|---|
+| 400 | `VALIDATION_ERROR`, `INVALID_STATUS_TRANSITION` |
+| 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
+| 403 | `FORBIDDEN`, `ACCOUNT_INACTIVE`, `ACCOUNT_PENDING`, `PASSWORD_CHANGE_REQUIRED` |
+| 404 | `NOT_FOUND` |
+| 409 | `CONFLICT` (duplicate/unique), `STALE_STATE` (status changed meanwhile), `LAST_ADMIN`, `ITEM_UNAVAILABLE`, `OPEN_REQUEST_LIMIT` |
+| 429 | `RATE_LIMITED` |
+| 500 | `INTERNAL_ERROR` (no internals exposed) |
+
+## Endpoints
+
+### Auth (Phase 2)
+| Method | Path | Body / query | Response | Permission |
+|---|---|---|---|---|
+| POST | `/auth/login` | `loginSchema` | `meSchema` + sets cookie | public, rate-limited |
+| POST | `/auth/logout` | – | 204, revokes the session if any, clears cookie | public, idempotent |
+| GET | `/auth/me` | – | `meSchema` (user, department, roles, effective `permissions[]`, `preferredLanguage`) | session |
+| PUT | `/auth/me/preferences` | `updatePreferencesSchema` (`{ preferredLanguage: "en" \| "si" \| "ta" }`) | `meSchema` | session (allowed while a password change is pending; no permission needed) |
+| POST | `/auth/change-password` | `changePasswordSchema` | 204, other sessions revoked | session |
+| GET | `/auth/register/options` | – | active roles with `selfRegistration` (id, name, description only) | public |
+| POST | `/auth/register` | `registerSchema` | 201 `{ status: "PENDING", statusToken }` (private key, stored only as SHA-256); no cookie. Account cannot sign in (`ACCOUNT_PENDING`) until approved | public, 5 per IP per hour (successful ones count) |
+| POST | `/auth/register/status` | `registrationStatusSchema` (`{ token }` in the body) | `{ status: PENDING | ACTIVE | INACTIVE }` of that one account; 404 for any unknown key | public |
+
+### Employees (Phase 2)
+| Method | Path | Body / query | Permission |
+|---|---|---|---|
+| GET | `/employees` | `employeeListQuerySchema` (search, departmentId, roleId, status) | `MANAGE_EMPLOYEES` |
+| POST | `/employees` | `createEmployeeSchema` → returns user + one-time temporary password | `MANAGE_EMPLOYEES` (+`MANAGE_ROLES` if `roleIds` non-empty) |
+| GET | `/employees/:id` | – | `MANAGE_EMPLOYEES` |
+| PUT | `/employees/:id` | `updateEmployeeSchema` (profile + department) | `MANAGE_EMPLOYEES` |
+| PATCH | `/employees/:id/status` | `employeeStatusSchema` | `MANAGE_EMPLOYEES` (last-admin guard) |
+| PUT | `/employees/:id/roles` | `assignRolesSchema` | `MANAGE_ROLES` (grant ceiling, last-admin guard) |
+| POST | `/employees/:id/reset-password` | – → one-time temporary password | `MANAGE_EMPLOYEES` |
+
+### Roles & permissions (Phase 2)
+| Method | Path | Body | Permission |
+|---|---|---|---|
+| GET | `/roles` | `roleListQuerySchema` (includes `userCount`) | `MANAGE_ROLES` |
+| POST | `/roles` | `createRoleSchema` | `MANAGE_ROLES` (+`MANAGE_PERMISSIONS` if codes given) |
+| GET | `/roles/:id` | – | `MANAGE_ROLES` |
+| PUT | `/roles/:id` | `updateRoleSchema` (name, description, isActive) | `MANAGE_ROLES` |
+| PUT | `/roles/:id/permissions` | `setRolePermissionsSchema` (full replacement) | `MANAGE_PERMISSIONS` |
+| GET | `/roles/:id/users` | pagination | `MANAGE_ROLES` |
+| DELETE | `/roles/:id` | – (only if unassigned) | `MANAGE_ROLES` |
+| GET | `/permissions` | – | `MANAGE_ROLES` or `MANAGE_PERMISSIONS` |
+| PATCH | `/permissions/:code` | `updatePermissionSchema` (description only) | `MANAGE_PERMISSIONS` |
+
+> Change from the brief: `POST /api/roles/:id/permissions` → `PUT /api/roles/:id/permissions` because the
+> body is the complete set (idempotent replacement).
+
+### Departments (Phase 2)
+`GET /departments` (any session – needed for forms; `?includeInactive=true` honoured only with `MANAGE_DEPARTMENTS`) · `POST /departments` · `PUT /departments/:id` ·
+`PATCH /departments/:id/status` — writes need `MANAGE_DEPARTMENTS`. Schemas: `createDepartmentSchema`, `updateDepartmentSchema`.
+Departments (also the `department` on employee rows) carry optional `nameI18n: {si?, ta?}`; blank translations are left out of responses.
+
+### Tea items (Phase 3, admin screen in Phase 6)
+| Method | Path | Body | Permission |
+|---|---|---|---|
+| GET | `/tea-items` | `?includeInactive=true` only with `MANAGE_TEA_MENU` | session |
+| POST | `/tea-items` | `createTeaItemSchema` | `MANAGE_TEA_MENU` |
+| PUT | `/tea-items/:id` | `updateTeaItemSchema` | `MANAGE_TEA_MENU` |
+
+Tea items (and the item snapshots on requests) carry optional `nameI18n` / `descriptionI18n: {si?, ta?}`; only `si` and `ta` keys are accepted.
+
+### Tea requests (Phase 3–4)
+| Method | Path | Body / query | Permission / rule |
+|---|---|---|---|
+| POST | `/tea-requests` | `createTeaRequestSchema` | `CREATE_TEA_REQUEST`; items active+available (`409 ITEM_UNAVAILABLE`); quantity ≤ item max (`400`); same order again within 60 s (`409 DUPLICATE_REQUEST`); open-request limit (`409 OPEN_REQUEST_LIMIT`) |
+| GET | `/tea-requests` | `teaRequestListQuerySchema` (status[], from, to, departmentId, requestedBy, search, `scope=mine\|all`) | `scope=mine`: `VIEW_OWN_REQUESTS`; `scope=all`: `VIEW_ALL_REQUESTS` |
+| GET | `/tea-requests/:id` | – | owner with `VIEW_OWN_REQUESTS`, or `VIEW_ALL_REQUESTS`; anyone else gets `404` (existence is not revealed) |
+| PATCH | `/tea-requests/:id/status` | `updateTeaRequestStatusSchema` (`{status, reason?, expectedStatus}`) | `MANAGE_TEA_REQUESTS` **and** the step's permission (`ACCEPT_TEA_REQUEST`, `REJECT_TEA_REQUEST` or `UPDATE_REQUEST_STATUS`). Per status machine (`409 INVALID_STATUS_TRANSITION`); `expectedStatus` mismatch or a concurrent change → `409 STALE_STATE`. Accepting sets `assignedTo`; finishing sets `completedAt` |
+| PATCH | `/tea-requests/:id/cancel` | `cancelTeaRequestSchema` (`{reason?}`) | requester + `CANCEL_OWN_REQUEST` + `PENDING` (`409 INVALID_STATUS_TRANSITION` otherwise; `409 STALE_STATE` if the tea shop moved it at the same moment) |
+
+### Notifications (Phase 5)
+`GET /notifications` (`?unreadOnly=true`, pagination; own only) · `GET /notifications/unread-count` ·
+`PATCH /notifications/:id/read` (own only; someone else's id → 404; idempotent) · `PATCH /notifications/read-all`
+(→ `{updated}`). Any signed-in user. Item: `{id, type, requestId?, status?, title, body?, readAt, createdAt}`.
+
+### Socket.IO (Phase 5)
+Path `/socket.io`; cookie-authenticated; server → client only. Events and payloads: see
+`packages/shared/src/realtime.ts` and [architecture.md §6](architecture.md#6-real-time-phase-5).
+
+### Reports, settings, audit (Phase 6)
+All reports need `VIEW_REPORTS`, are read-only, and count requests by when they were placed
+(`createdAt` in `[from, to]`, both optional ISO instants unless stated). Optional `departmentId` on each.
+Types: `packages/shared/src/schemas/reports.ts`.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /reports/summary` | employees `{total, active}`, requests by status (`pending, inProgress, ready, delivered, rejected, cancelled`), `cupsDelivered`, `avgSecondsToAccept`, `avgSecondsToDeliver` (null when none) |
+| `GET /reports/timeseries?granularity=day\|week\|month&from&to&tz` | `[{period, total, delivered, rejected, cancelled}]`, every period in the range (zeros included). `from`/`to` required; `tz` an IANA zone (default UTC); periods `YYYY-MM-DD`, ISO week `YYYY-Www`, `YYYY-MM`. At most 400 days / 270 weeks / 130 months → else 400 |
+| `GET /reports/items` | per tea item (current name): `requests`, `cupsOrdered`, `cupsDelivered`; cancelled and rejected requests excluded |
+| `GET /reports/employees?limit` (1–100, default 20) | `{employees: [...top by requests], departments: [...]}` |
+| `GET /reports/tea-makers` | per person: `accepted`, `rejected`, `delivered` (whoever took that step), `avgSecondsToReady` (accept → ready, credited to the accepter) |
+
+`GET /settings` — any signed-in user (no secrets) → `{maxOpenRequestsPerUser, notificationSoundDefault,
+requestCutoffMessage?, updatedAt}`. `PUT /settings` — `MANAGE_SYSTEM_SETTINGS`; partial; an empty
+`requestCutoffMessage` clears it; audited as `SETTINGS_UPDATED` with field-level changes.
+`GET /audit-logs?action&actorId&targetType&from&to&page&pageSize` — `VIEW_AUDIT_LOGS`; newest first; items
+`{id, action, actor{id, fullName}|null, targetType?, targetId?, changes?, ip?, createdAt}`.
+`GET /audit-logs/actions` — distinct action names (for filters).
+
+### Rate limits (Phase 7)
+Every `/api` route: `API_RATE_LIMIT_PER_MINUTE` (default 300) per signed-in session, per IP when signed out;
+`/health` exempt. Sign-in: 20 failures per IP and 5 per account per 15 min; password change: 10 per IP per 15 min.
+Over the limit → `429 RATE_LIMITED` with `RateLimit` / `RateLimit-Policy` headers.
+Socket.IO: at most 10 connections per user; more are refused with `TOO_MANY_CONNECTIONS`.
+
+### Health
+`GET /health` → `{status:"ok", db:"up"|"down"}` (no auth, no internals).
