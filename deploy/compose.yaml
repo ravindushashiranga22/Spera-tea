@@ -53,6 +53,10 @@ services:
       SESSION_ABSOLUTE_DAYS: ${SESSION_ABSOLUTE_DAYS:-7}
       API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-300}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Phone notifications (Web Push). All three or none; see docs/push-notifications.md.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
 
   web:
     <<: *hardening

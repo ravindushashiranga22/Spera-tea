@@ -18,6 +18,22 @@ const en = {
     pendingBanner: (n: number) => (n === 1 ? "1 new account is waiting for your approval." : `${n} new accounts are waiting for your approval.`),
     review: "Review",
   },
+  push: {
+    title: "Phone notifications",
+    description: "Get an alert on this phone when your tea is accepted, being made, ready or delivered, even when the app is closed.",
+    enable: "Enable phone push notifications",
+    switchLabel: "Phone notifications on this device",
+    on: "On for this device",
+    turnOff: "Turn off",
+    test: "Send a test",
+    testSent: "Test sent. It should appear in a few seconds.",
+    enabled: "Phone notifications are on.",
+    disabled: "Phone notifications are off for this device.",
+    denied: "Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.",
+    iosNote: "On iPhone: tap Share → Add to Home Screen first, then open Spera Tea from the home screen to enable push notifications.",
+    unsupported: "This browser can't show push notifications. Use Chrome on Android, or Safari on iPhone from the home screen.",
+    failed: "Couldn't turn on notifications. Please try again.",
+  },
 }
 
 export type NotifyMessages = typeof en
@@ -40,6 +56,22 @@ const si: NotifyMessages = {
     pendingBanner: (n) => `නව ගිණුම් ${n}ක් ඔබගේ අනුමැතිය බලාපොරොත්තුවෙන් සිටී.`,
     review: "පරීක්ෂා කරන්න",
   },
+  push: {
+    title: "දුරකථන දැනුම්දීම්",
+    description: "ඔබගේ තේ පිළිගත් විට, සාදන විට, සූදානම් වූ විට හෝ ලබා දුන් විට, යෙදුම වසා තිබුණත් මෙම දුරකථනයට දැනුම්දීමක් ලැබේ.",
+    enable: "දුරකථන දැනුම්දීම් සක්‍රීය කරන්න",
+    switchLabel: "මෙම උපාංගයේ දුරකථන දැනුම්දීම්",
+    on: "මෙම උපාංගයේ සක්‍රීයයි",
+    turnOff: "අක්‍රීය කරන්න",
+    test: "පරීක්ෂණයක් යවන්න",
+    testSent: "පරීක්ෂණය යැව්වා. තත්පර කිහිපයකින් පෙනිය යුතුයි.",
+    enabled: "දුරකථන දැනුම්දීම් සක්‍රීයයි.",
+    disabled: "මෙම උපාංගයේ දුරකථන දැනුම්දීම් අක්‍රීයයි.",
+    denied: "මෙම අඩවියට දැනුම්දීම් අවහිර කර ඇත. බ්‍රවුසරයේ හෝ දුරකථනයේ සැකසුම්වලින් ඉඩ දී නැවත උත්සාහ කරන්න.",
+    iosNote: "iPhone හි: පළමුව Share → Add to Home Screen ඔබන්න, ඉන්පසු මුල් තිරයෙන් Spera Tea විවෘත කර දැනුම්දීම් සක්‍රීය කරන්න.",
+    unsupported: "මෙම බ්‍රවුසරයට දැනුම්දීම් පෙන්විය නොහැක. Android හි Chrome හෝ iPhone හි මුල් තිරයෙන් Safari භාවිතා කරන්න.",
+    failed: "දැනුම්දීම් සක්‍රීය කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
+  },
 }
 
 const ta: NotifyMessages = {
@@ -59,6 +91,22 @@ const ta: NotifyMessages = {
     reconnecting: "மீண்டும் இணைக்கிறது…",
     pendingBanner: (n) => `${n} புதிய கணக்கு(கள்) உங்கள் ஒப்புதலுக்காகக் காத்திருக்கின்றன.`,
     review: "சரிபார்",
+  },
+  push: {
+    title: "தொலைபேசி அறிவிப்புகள்",
+    description: "உங்கள் தேநீர் ஏற்கப்படும்போது, தயாரிக்கப்படும்போது, தயாரானதும் அல்லது வழங்கப்பட்டதும், செயலி மூடியிருந்தாலும் இந்தத் தொலைபேசிக்கு அறிவிப்பு வரும்.",
+    enable: "தொலைபேசி அறிவிப்புகளை இயக்கு",
+    switchLabel: "இந்தச் சாதனத்தில் தொலைபேசி அறிவிப்புகள்",
+    on: "இந்தச் சாதனத்தில் இயக்கத்தில்",
+    turnOff: "அணை",
+    test: "சோதனை அனுப்பு",
+    testSent: "சோதனை அனுப்பப்பட்டது. சில வினாடிகளில் தோன்றும்.",
+    enabled: "தொலைபேசி அறிவிப்புகள் இயக்கத்தில் உள்ளன.",
+    disabled: "இந்தச் சாதனத்தில் தொலைபேசி அறிவிப்புகள் அணைக்கப்பட்டன.",
+    denied: "இந்தத் தளத்துக்கு அறிவிப்புகள் தடுக்கப்பட்டுள்ளன. உலாவி அல்லது தொலைபேசி அமைப்புகளில் அனுமதித்து மீண்டும் முயலவும்.",
+    iosNote: "iPhone-இல்: முதலில் Share → Add to Home Screen தட்டவும், பின்னர் முகப்புத் திரையிலிருந்து Spera Tea-வைத் திறந்து அறிவிப்புகளை இயக்கவும்.",
+    unsupported: "இந்த உலாவியால் அறிவிப்புகளைக் காட்ட முடியாது. Android-இல் Chrome அல்லது iPhone-இல் முகப்புத் திரையிலிருந்து Safari பயன்படுத்தவும்.",
+    failed: "அறிவிப்புகளை இயக்க முடியவில்லை. மீண்டும் முயலவும்.",
   },
 }
 

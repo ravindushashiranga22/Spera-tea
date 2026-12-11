@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono, Noto_Sans_Sinhala, Noto_Sans_Tamil } from "next/font/google"
 import { AuthProvider } from "@/components/auth/auth-provider"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -16,6 +16,16 @@ export const metadata: Metadata = {
   title: { default: "Spera Tea", template: "%s · Spera Tea" },
   description: "Office tea management",
   robots: { index: false, follow: false },
+  // Installed on an iPhone home screen: full-screen app with its own icon (needed for push on iOS).
+  appleWebApp: { capable: true, title: "Spera Tea", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#171717" },
+  ],
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

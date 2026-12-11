@@ -5,6 +5,7 @@ import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { createDeps } from './deps.js';
 import { consoleLogger, createLogger } from './lib/logger.js';
 import { attachRealtime } from './realtime/socket.js';
+import { configurePush, webPushTransport } from './services/push.js';
 
 loadDotEnvFile();
 
@@ -28,6 +29,8 @@ process.on('uncaughtException', (err) => {
 });
 await connectDatabase(env, { logger });
 const deps = createDeps(env, logger);
+configurePush(webPushTransport(env), logger);
+logger.info(env.VAPID_PUBLIC_KEY ? 'web push enabled' : 'web push disabled (no VAPID keys)');
 const server = createServer(createApp(deps));
 const realtime = attachRealtime(server, deps);
 server.listen(env.PORT, () => logger.info('api listening', { port: env.PORT }));

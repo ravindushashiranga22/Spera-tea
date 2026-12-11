@@ -16,6 +16,7 @@ import { useLiveRefresh } from "@/lib/realtime"
 import type { SystemSettings } from "@/lib/settings"
 import type { Paginated, TeaItem, TeaRequest } from "@/lib/types"
 import type { Dictionary } from "@/i18n/dictionaries"
+import { PushSettings } from "@/components/push-settings"
 import { useT } from "@/i18n/provider"
 
 const OPEN = "PENDING,ACCEPTED,PREPARING,READY"
@@ -148,6 +149,8 @@ export function EmployeeDashboard() {
           </div>
         )}
       </div>
+
+      <PushSettings />
 
       <RequestDetailDialog request={detail} onClose={() => setDetail(null)} />
       <CancelRequestDialog

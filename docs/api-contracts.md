@@ -29,7 +29,7 @@ Base path `/api`. JSON only. Request/response schemas are the Zod schemas export
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
 | 403 | `FORBIDDEN`, `ACCOUNT_INACTIVE`, `ACCOUNT_PENDING`, `PASSWORD_CHANGE_REQUIRED` |
 | 404 | `NOT_FOUND` |
-| 409 | `CONFLICT` (duplicate/unique), `STALE_STATE` (status changed meanwhile), `LAST_ADMIN`, `ITEM_UNAVAILABLE`, `OPEN_REQUEST_LIMIT` |
+| 409 | `CONFLICT` (duplicate/unique), `STALE_STATE` (status changed meanwhile), `LAST_ADMIN`, `ITEM_UNAVAILABLE`, `OPEN_REQUEST_LIMIT`, `PUSH_DISABLED` (no VAPID keys on the server), `NO_PUSH_DEVICE` (test push with no device) |
 | 429 | `RATE_LIMITED` |
 | 500 | `INTERNAL_ERROR` (no internals exposed) |
 
@@ -101,6 +101,21 @@ Tea items (and the item snapshots on requests) carry optional `nameI18n` / `desc
 `GET /notifications` (`?unreadOnly=true`, pagination; own only) · `GET /notifications/unread-count` ·
 `PATCH /notifications/:id/read` (own only; someone else's id → 404; idempotent) · `PATCH /notifications/read-all`
 (→ `{updated}`). Any signed-in user. Item: `{id, type, requestId?, status?, title, body?, readAt, createdAt}`.
+
+### Phone notifications (Web Push)
+Any signed-in user, own devices only ([setup](push-notifications.md)).
+- `GET /notifications/vapid-public-key` → `{enabled, publicKey}` (`publicKey` null when the server has no keys).
+- `POST /notifications/push/subscribe` body: the browser's `PushSubscription.toJSON()` `{endpoint, expirationTime?, keys:{p256dh, auth}}`
+  → `{devices}`. The endpoint must be `https` on a known push service (Google FCM, Mozilla, Apple, Microsoft WNS);
+  anything else → 400. Re-subscribing the same endpoint is idempotent; a browser registered by someone else moves
+  to the caller. At most 10 devices per person (oldest dropped). 409 `PUSH_DISABLED` without server keys.
+- `POST /notifications/push/unsubscribe` `{endpoint}` → `{removed, devices}` (only the caller's own).
+- `POST /notifications/push/test` → `{sent, removed, failed}`; 409 `NO_PUSH_DEVICE` when nothing was delivered.
+
+Every `REQUEST_STATUS_CHANGED` notification (Accepted, Preparing, Ready, Delivered, Rejected) is also sent to the
+requester's devices after the commit: payload `{title, body?, url:"/dashboard", tag:"request-<id>"}` in the
+recipient's language, TTL 1 hour, urgency high for Ready/Rejected. Push services answering 404/410 get the device
+deleted.
 
 ### Socket.IO (Phase 5)
 Path `/socket.io`; cookie-authenticated; server → client only. Events and payloads: see

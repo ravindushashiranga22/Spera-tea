@@ -1,6 +1,7 @@
 import type { CreateEmployeeInput, UpdateEmployeeInput, UserStatus } from '@spera-tea/shared';
 import type { Request } from 'express';
 import { Types } from 'mongoose';
+import { removeAllPushSubscriptions } from './push.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import { page, searchFilter, sortSpec } from '../lib/query.js';
 import { Department, Role, User } from '../models/index.js';
@@ -131,7 +132,11 @@ export async function setEmployeeStatus(actor: AuthContext, id: string, status: 
     });
     return doc!;
   });
-  if (status === 'INACTIVE') await revokeUserSessions(id);
+  if (status === 'INACTIVE') {
+    await revokeUserSessions(id);
+    // A deactivated account gets no more phone notifications.
+    await removeAllPushSubscriptions(new Types.ObjectId(id));
+  }
   return toEmployeeDto(updated);
 }
 

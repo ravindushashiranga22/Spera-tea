@@ -100,3 +100,15 @@ export function notificationMessage(lang: Language, m: NotificationMessageInput)
       }
   }
 }
+
+/** The message sent by "Send a test notification", in the user's language. */
+export function pushTestMessage(lang: Language): { title: string; body: string } {
+  switch (lang) {
+    case 'si':
+      return { title: 'දුරකථන දැනුම්දීම් ක්‍රියාත්මකයි', body: 'ඔබගේ තේ ඇණවුම යාවත්කාලීන වූ විට මෙහි දැනුම්දීමක් ලැබේ.' };
+    case 'ta':
+      return { title: 'தொலைபேசி அறிவிப்புகள் இயக்கத்தில் உள்ளன', body: 'உங்கள் தேநீர் ஆர்டர் புதுப்பிக்கப்படும்போது இங்கே அறிவிப்பு வரும்.' };
+    default:
+      return { title: 'Phone notifications are on', body: 'You will get an alert here when your tea order changes.' };
+  }
+}

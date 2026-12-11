@@ -94,3 +94,43 @@ describe('loadEnv (API server)', () => {
     expect(loadEnv({ ...prod, APP_ORIGIN: 'https://tea.example.com/' }).APP_ORIGIN).toBe('https://tea.example.com');
   });
 });
+
+describe('Web Push (VAPID) settings', () => {
+  const base = {
+    NODE_ENV: 'test',
+    MONGODB_URI: 'mongodb://localhost:27017/',
+    APP_ORIGIN: 'http://localhost:3000',
+    PASSWORD_PEPPER: randomBytes(32).toString('base64'),
+  };
+  const vapid = {
+    VAPID_PUBLIC_KEY: Buffer.concat([Buffer.from([4]), randomBytes(64)]).toString('base64url'),
+    VAPID_PRIVATE_KEY: randomBytes(32).toString('base64url'),
+    VAPID_SUBJECT: 'mailto:it@example.com',
+  };
+
+  it('is optional', () => {
+    expect(loadEnv(base).VAPID_PUBLIC_KEY).toBeUndefined();
+  });
+
+  it('accepts a full set of keys', () => {
+    expect(loadEnv({ ...base, ...vapid }).VAPID_SUBJECT).toBe('mailto:it@example.com');
+    expect(loadEnv({ ...base, ...vapid, VAPID_SUBJECT: 'https://tea.example.com' }).VAPID_SUBJECT).toBe('https://tea.example.com');
+  });
+
+  it('needs all three together', () => {
+    expect(() => loadEnv({ ...base, VAPID_PUBLIC_KEY: vapid.VAPID_PUBLIC_KEY })).toThrow(/must be set together/);
+  });
+
+  it('rejects wrong key sizes and subjects without echoing the private key', () => {
+    expect(() => loadEnv({ ...base, ...vapid, VAPID_PUBLIC_KEY: randomBytes(32).toString('base64url') })).toThrow(/VAPID_PUBLIC_KEY/);
+    expect(() => loadEnv({ ...base, ...vapid, VAPID_SUBJECT: 'it@example.com' })).toThrow(/VAPID_SUBJECT/);
+    const bad = randomBytes(31).toString('base64url');
+    try {
+      loadEnv({ ...base, ...vapid, VAPID_PRIVATE_KEY: bad });
+      expect.unreachable();
+    } catch (err) {
+      expect((err as Error).message).toMatch(/VAPID_PRIVATE_KEY/);
+      expect((err as Error).message).not.toContain(bad);
+    }
+  });
+});

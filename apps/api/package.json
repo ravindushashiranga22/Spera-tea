@@ -13,6 +13,7 @@
     "db:seed": "tsx src/seed/cli.ts",
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "admin:create": "tsx src/scripts/create-admin.ts",
+    "push:keys": "tsx src/scripts/push-keys.ts",
     "perf": "vitest run -c vitest.perf.config.ts"
   },
   "dependencies": {
@@ -25,6 +26,7 @@
     "mongoose": "9.13.4",
     "pino": "10.4.0",
     "socket.io": "4.8.4",
+    "web-push": "4.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

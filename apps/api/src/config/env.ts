@@ -25,6 +25,10 @@ const secret256 = z
     return buf;
   });
 
+/** base64url text decoding to exactly `bytes` bytes (VAPID keys). */
+const base64urlKey = (bytes: number) =>
+  z.string().refine((v) => /^[A-Za-z0-9_-]+$/.test(v) && Buffer.from(v, 'base64url').length === bytes, `must be a base64url key of ${bytes} bytes`);
+
 const appFields = {
   ...dbFields,
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
@@ -44,6 +48,17 @@ const appFields = {
    * session so an office behind one NAT address is not throttled as a single client.
    */
   API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(10_000).default(300),
+  /**
+   * Web Push (VAPID) keys, from `npm run push:keys -w @spera-tea/api`. Set all three or none; without
+   * them phone notifications are off and the web app hides the option.
+   */
+  VAPID_PUBLIC_KEY: base64urlKey(65).optional(),
+  VAPID_PRIVATE_KEY: base64urlKey(32).optional(),
+  /** Contact for push services about this sender: mailto:it@example.com or an https:// URL. */
+  VAPID_SUBJECT: z
+    .string()
+    .refine((v) => /^mailto:[^@\s]+@[^@\s]+$/.test(v) || /^https:\/\/[^\s]+$/.test(v), 'must be a mailto: address or an https:// URL')
+    .optional(),
 };
 
 function productionRules(env: { NODE_ENV: string; MONGODB_URI: string }, ctx: z.RefinementCtx): void {
@@ -63,6 +78,10 @@ const appEnvSchema = z
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.APP_ORIGIN.startsWith('https://')) {
       ctx.addIssue({ code: 'custom', path: ['APP_ORIGIN'], message: 'must be https in production' });
+    }
+    const vapid = [env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT].filter(Boolean).length;
+    if (vapid !== 0 && vapid !== 3) {
+      ctx.addIssue({ code: 'custom', path: ['VAPID_PUBLIC_KEY'], message: 'VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT must be set together' });
     }
     if (env.PASSWORD_PEPPER_PREVIOUS && env.PASSWORD_PEPPER_PREVIOUS.equals(env.PASSWORD_PEPPER)) {
       ctx.addIssue({ code: 'custom', path: ['PASSWORD_PEPPER_PREVIOUS'], message: 'must differ from PASSWORD_PEPPER' });

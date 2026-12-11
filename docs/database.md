@@ -84,6 +84,13 @@ written as `findOneAndUpdate({_id, status: from}, …)` so two tea makers cannot
 `title` and `body` are written once, in the recipient's `preferredLanguage` at the time the notification is created.
 Indexes: `{recipientId:1, readAt:1, createdAt:-1}` · TTL `{createdAt:1}` expireAfterSeconds 90 days.
 
+### `push_subscriptions`
+One browser or phone that receives Web Push for a user ([push-notifications.md](push-notifications.md)).
+`userId` → users, `endpoint` (≤1000, the push service URL for that browser), `keys.p256dh`, `keys.auth` (the
+browser's encryption keys), `userAgent` (≤300), `lastSuccessAt` (Date|null), timestamps. At most 10 per user.
+Removed when the push service reports it gone (404/410), when the person turns it off or signs out in that
+browser, and when the account is deactivated. Indexes: `{endpoint:1}` unique · `{userId:1, createdAt:-1}`.
+
 ### `auditLogs` (no `updatedAt`; append-only)
 `actorId` → users (null for system), `action` (e.g. `USER_CREATED`, `ROLE_PERMISSIONS_CHANGED`,
 `LOGIN_FAILED`), `targetType`, `targetId`, `changes` (`{field:{from,to}}`, secrets never included),

@@ -59,6 +59,8 @@ export const ERROR_CODES = [
   'OPEN_REQUEST_LIMIT',
   'DUPLICATE_REQUEST',
   'RATE_LIMITED',
+  'PUSH_DISABLED',
+  'NO_PUSH_DEVICE',
   'INTERNAL_ERROR',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { activeHref, visibleNav } from "@/lib/navigation"
+import { forgetPushOnSignOut } from "@/lib/push"
 import { useT } from "@/i18n/provider"
 import { LanguageSwitcher } from "@/components/language-switcher"
 
@@ -44,6 +45,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ) : null
 
   const signOut = async () => {
+    // This browser should not keep getting the signed-out person's tea updates (shared phones).
+    await forgetPushOnSignOut()
     await logout()
     router.replace("/login")
   }

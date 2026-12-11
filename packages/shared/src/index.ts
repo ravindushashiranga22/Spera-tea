@@ -14,3 +14,4 @@ export * from './schemas/reports.js';
 export * from './schemas/audit.js';
 export * from './schemas/notifications.js';
 export * from './i18n.js';
+export * from './schemas/push.js';
