@@ -3,7 +3,7 @@ import { SOCKET_ERRORS, SOCKET_PATH } from '@spera-tea/shared';
 import { Server, type Socket } from 'socket.io';
 import type { AppDeps } from '../http/context.js';
 import { loadAuthContext } from '../services/authContext.js';
-import { resolveSession } from '../services/sessions.js';
+import { consumeRealtimeTicket, hashToken, resolveSessionByHash } from '../services/sessions.js';
 import { setRealtimeHub, type RealtimeHub } from './hub.js';
 
 export const QUEUE_ROOM = 'queue:tea';
@@ -16,9 +16,8 @@ export const MAX_SOCKETS_PER_USER = 10;
 
 interface SocketData {
   userId: string;
+  /** The session this socket belongs to; used to re-validate it later. Only the hash is kept. */
   tokenHash: string;
-  /** Kept in memory only, to re-validate the session later. Never logged or sent anywhere. */
-  token: string;
 }
 
 function readCookie(header: string | undefined, name: string): string | undefined {
@@ -38,9 +37,10 @@ function readCookie(header: string | undefined, name: string): string | undefine
 
 type AuthResult = { ok: true; userId: string; tokenHash: string; inQueue: boolean } | { ok: false; reason: string };
 
-async function authenticate(token: string | undefined, deps: AppDeps): Promise<AuthResult> {
+async function authenticate(tokenHash: string | null, deps: AppDeps): Promise<AuthResult> {
+  if (!tokenHash) return { ok: false, reason: SOCKET_ERRORS.unauthenticated };
   // Socket checks never extend the session: only the user's own API requests do.
-  const session = await resolveSession(token, deps.sessions, { touch: false });
+  const session = await resolveSessionByHash(tokenHash, deps.sessions, { touch: false });
   if (!session) return { ok: false, reason: SOCKET_ERRORS.unauthenticated };
   const auth = await loadAuthContext(session.userId, session.tokenHash);
   if (!auth) return { ok: false, reason: SOCKET_ERRORS.unauthenticated };
@@ -54,7 +54,9 @@ async function authenticate(token: string | undefined, deps: AppDeps): Promise<A
 }
 
 /**
- * Socket.IO on the API's HTTP server. Authentication reuses the HttpOnly session cookie; rooms are
+ * Socket.IO on the API's HTTP server. Authentication reuses the HttpOnly session cookie when the web app
+ * proxies /socket.io on its own domain, or a single-use ticket (POST /api/realtime/ticket) when the browser
+ * connects straight to the API's domain (web app and API hosted separately, e.g. Vercel + Render). Rooms are
  * decided by the server from the user's current permissions; clients cannot send state-changing events
  * (no client event handlers are registered).
  */
@@ -62,13 +64,15 @@ export function attachRealtime(server: HttpServer, deps: AppDeps) {
   const io = new Server(server, {
     path: SOCKET_PATH,
     serveClient: false,
-    // Same-origin only (no CORS). Browsers always send Origin on WebSocket and cross-origin requests;
-    // a missing Origin means same-origin polling or a non-browser client, neither of which can ride a
-    // victim's cookie, so only a wrong Origin is refused (cross-site WebSocket hijacking defence).
+    // Only the web app's origin. Browsers always send Origin on WebSocket and cross-origin requests; a
+    // missing Origin means same-origin polling or a non-browser client, neither of which can ride a victim's
+    // cookie, so only a wrong Origin is refused (cross-site WebSocket hijacking defence).
     allowRequest: (req, cb) => {
       const origin = req.headers.origin;
       cb(null, origin === undefined || origin === deps.env.APP_ORIGIN);
     },
+    // Long-polling from the web app's origin straight to the API (ticket mode). No cookies cross over.
+    cors: { origin: deps.env.APP_ORIGIN, methods: ['GET', 'POST'], credentials: false },
     maxHttpBufferSize: 10_000,
     connectionStateRecovery: undefined,
   });
@@ -80,8 +84,10 @@ export function attachRealtime(server: HttpServer, deps: AppDeps) {
 
   io.use(async (socket, next) => {
     try {
-      const token = readCookie(socket.request.headers.cookie, deps.cookieName);
-      const result = await authenticate(token, deps);
+      const ticket: unknown = (socket.handshake.auth as Record<string, unknown> | undefined)?.ticket;
+      const cookie = readCookie(socket.request.headers.cookie, deps.cookieName);
+      const tokenHash = ticket !== undefined ? await consumeRealtimeTicket(ticket) : cookie ? hashToken(cookie) : null;
+      const result = await authenticate(tokenHash, deps);
       if (!result.ok) {
         deps.logger.warn('socket refused', { reason: result.reason, ip: socket.handshake.address });
         return next(new Error(result.reason));
@@ -91,7 +97,7 @@ export function attachRealtime(server: HttpServer, deps: AppDeps) {
         deps.logger.warn('socket refused', { reason: SOCKET_ERRORS.tooManyConnections, userId: result.userId });
         return next(new Error(SOCKET_ERRORS.tooManyConnections));
       }
-      const data: SocketData = { userId: result.userId, tokenHash: result.tokenHash, token: token! };
+      const data: SocketData = { userId: result.userId, tokenHash: result.tokenHash };
       socket.data = data;
       await socket.join(userRoom(result.userId));
       if (result.inQueue) await socket.join(QUEUE_ROOM);
@@ -107,7 +113,7 @@ export function attachRealtime(server: HttpServer, deps: AppDeps) {
       sockets.map(async (socket) => {
         const data = socket.data as SocketData;
         try {
-          const result = await authenticate(data.token, deps);
+          const result = await authenticate(data.tokenHash, deps);
           if (!result.ok || result.userId !== data.userId) {
             socket.disconnect(true);
             return;

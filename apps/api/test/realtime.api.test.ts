@@ -324,3 +324,90 @@ describe('session lifetime and connection limits', () => {
     await connected(socketFor(other.cookie));
   });
 });
+
+describe('direct connection with a ticket (web app and API on different domains)', () => {
+  function socketWithTicket(ticket: unknown, origin = ORIGIN, transports: ('websocket' | 'polling')[] = ['websocket']): Socket {
+    const s = connect(url, { path: SOCKET_PATH, transports, reconnection: false, forceNew: true, auth: { ticket }, extraHeaders: { Origin: origin } });
+    open.push(s);
+    return s;
+  }
+  const ticketFor = async (who: Awaited<ReturnType<typeof login>>) => {
+    const res = await who.send('post', '/realtime/ticket');
+    expect(res.status).toBe(200);
+    return res.body as { ticket: string; expiresAt: string };
+  };
+
+  it('issues tickets only to a signed-in caller from the app origin', async () => {
+    expect((await request(app).post('/api/realtime/ticket').set('Origin', ORIGIN)).status).toBe(401);
+    const who = await login(['Software Engineer']);
+    const res = await request(app).post('/api/realtime/ticket').set('Cookie', who.cookie).set('Origin', 'https://evil.example.com');
+    expect(res.status).toBe(403);
+    const { ticket, expiresAt } = await ticketFor(who);
+    expect(ticket).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(new Date(expiresAt).getTime() - Date.now()).toBeLessThanOrEqual(60_000);
+  });
+
+  it('connects without a cookie and receives the user\'s own events', async () => {
+    const who = await login(['Software Engineer']);
+    const maker = await login(['Tea Maker / Shop Operator']);
+    const s = socketWithTicket((await ticketFor(who)).ticket);
+    await connected(s);
+    const got = record(s, REALTIME_EVENTS.notificationCreated);
+    const placed = await order(who);
+    await maker.send('patch', `/tea-requests/${placed.body.id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
+    await until(() => got.length > 0);
+  });
+
+  it('works over long-polling from the app origin (CORS)', async () => {
+    const who = await login(['Software Engineer']);
+    const polled = await fetch(`${url}${SOCKET_PATH}/?EIO=4&transport=polling`, { headers: { Origin: ORIGIN } });
+    expect(polled.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    expect(polled.headers.get('access-control-allow-credentials')).toBeNull();
+    const s = socketWithTicket((await ticketFor(who)).ticket, ORIGIN, ['polling']);
+    await connected(s);
+  });
+
+  it('accepts each ticket once', async () => {
+    const who = await login(['Software Engineer']);
+    const { ticket } = await ticketFor(who);
+    await connected(socketWithTicket(ticket));
+    expect(await refused(socketWithTicket(ticket))).toBe('UNAUTHENTICATED');
+  });
+
+  it.each([['garbage'], [''], [123], [{ $gt: '' }], ['A'.repeat(43)]])('refuses ticket %j', async (ticket) => {
+    expect(await refused(socketWithTicket(ticket))).toBe('UNAUTHENTICATED');
+  });
+
+  it('refuses an expired ticket', async () => {
+    const who = await login(['Software Engineer']);
+    const { ticket } = await ticketFor(who);
+    const { RealtimeTicket } = await import('../src/models/index.js');
+    await RealtimeTicket.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    expect(await refused(socketWithTicket(ticket))).toBe('UNAUTHENTICATED');
+  });
+
+  it('refuses a ticket from another origin', async () => {
+    const who = await login(['Software Engineer']);
+    const s = socketWithTicket((await ticketFor(who)).ticket, 'https://evil.example.com');
+    await expect(connected(s)).rejects.toBeTruthy();
+  });
+
+  it('refuses a ticket whose session has ended, and drops the socket on sign-out', async () => {
+    const who = await login(['Software Engineer']);
+    const early = (await ticketFor(who)).ticket;
+    const live = socketWithTicket((await ticketFor(who)).ticket);
+    await connected(live);
+    const dropped = new Promise<string>((r) => live.once('disconnect', (reason) => r(reason)));
+    await who.send('post', '/auth/logout');
+    expect(await dropped).toBe('io server disconnect');
+    expect(await refused(socketWithTicket(early))).toBe('UNAUTHENTICATED');
+  });
+
+  it('keeps tickets out of the database in plain text', async () => {
+    const who = await login(['Software Engineer']);
+    const { ticket } = await ticketFor(who);
+    const { RealtimeTicket } = await import('../src/models/index.js');
+    const stored = await RealtimeTicket.find().lean();
+    expect(JSON.stringify(stored)).not.toContain(ticket);
+  });
+});

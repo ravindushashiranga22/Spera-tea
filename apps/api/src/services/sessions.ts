@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { realtime } from '../realtime/hub.js';
 import type { Types } from 'mongoose';
-import { Session } from '../models/index.js';
+import { RealtimeTicket, Session } from '../models/index.js';
+import { REALTIME_TICKET_TTL_MS } from '../models/realtimeTicket.js';
 
 export interface SessionConfig {
   idleMs: number;
@@ -44,7 +45,12 @@ export async function createSession(
  */
 export async function resolveSession(token: string | undefined, config: SessionConfig, options: { touch?: boolean } = {}) {
   if (!token || !TOKEN_PATTERN.test(token)) return null;
-  const tokenHash = hashToken(token);
+  return resolveSessionByHash(hashToken(token), config, options);
+}
+
+/** As resolveSession, from the stored hash (live connections keep only the hash, never the token). */
+export async function resolveSessionByHash(tokenHash: string, config: SessionConfig, options: { touch?: boolean } = {}) {
+  if (!/^[a-f0-9]{64}$/.test(tokenHash)) return null;
   const session = await Session.findOne({ tokenHash }).lean();
   const now = Date.now();
   // The TTL monitor runs about once a minute, so expiry is also checked here.
@@ -68,4 +74,23 @@ export async function revokeUserSessions(userId: Types.ObjectId | string, except
   // Sockets opened with the revoked sessions are re-checked and dropped.
   realtime().revalidateUser(String(userId));
   return res.deletedCount;
+}
+
+// ------------------------------------------------------------------------------- live-connection tickets
+
+const TICKET_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** Issues a single-use, 60-second ticket standing for the caller's session (see models/realtimeTicket.ts). */
+export async function issueRealtimeTicket(tokenHash: string): Promise<{ ticket: string; expiresAt: string }> {
+  const ticket = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + REALTIME_TICKET_TTL_MS);
+  await RealtimeTicket.create({ ticketHash: hashToken(ticket), tokenHash, expiresAt });
+  return { ticket, expiresAt: expiresAt.toISOString() };
+}
+
+/** Uses up a ticket: returns the session's token hash, or null if unknown, already used or expired. */
+export async function consumeRealtimeTicket(ticket: unknown): Promise<string | null> {
+  if (typeof ticket !== 'string' || !TICKET_PATTERN.test(ticket)) return null;
+  const doc = await RealtimeTicket.findOneAndDelete({ ticketHash: hashToken(ticket), expiresAt: { $gt: new Date() } }).lean();
+  return doc?.tokenHash ?? null;
 }

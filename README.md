@@ -13,7 +13,7 @@ employees, dynamic roles/permissions, departments and the menu.
 | `apps/web` | Next.js web app: sign-in, password change, admin pages; proxies `/api/*` to the API |
 | `packages/shared` | Zod schemas, permission catalog, request status machine – shared by api and web |
 | `legacy-cra/` | Original CRA frontend, unchanged, read-only (ADR-002) |
-| `docs/` | [Architecture](docs/architecture.md) · [Database](docs/database.md) · [RBAC](docs/rbac.md) · [API contracts](docs/api-contracts.md) · [Languages](docs/i18n.md) · [Mobile audit](docs/mobile-audit.md) · [Phone notifications](docs/push-notifications.md) · [ADRs](docs/adr) · [Phase 0 audit](docs/PHASE-0-AUDIT.md) |
+| `docs/` | [Architecture](docs/architecture.md) · [Database](docs/database.md) · [RBAC](docs/rbac.md) · [API contracts](docs/api-contracts.md) · [Languages](docs/i18n.md) · [Mobile audit](docs/mobile-audit.md) · [Phone notifications](docs/push-notifications.md) · [Vercel + Render](docs/deploy-vercel-render.md) · [ADRs](docs/adr) · [Phase 0 audit](docs/PHASE-0-AUDIT.md) |
 
 ## Requirements
 

@@ -1,5 +1,8 @@
 # Deployment
 
+> Free hosted alternative: web on Vercel, API on Render, database on Atlas M0. See
+> [deploy-vercel-render.md](deploy-vercel-render.md).
+
 Production runs on **one Linux server with Docker Compose** and **MongoDB Atlas** ([ADR-008](adr/ADR-008-deployment-and-pq-tls.md)).
 
 ```

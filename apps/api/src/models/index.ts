@@ -5,6 +5,7 @@ import { Migration } from './migration.js';
 import { Notification } from './notification.js';
 import { Permission } from './permission.js';
 import { PushSubscription } from './pushSubscription.js';
+import { RealtimeTicket } from './realtimeTicket.js';
 import { Role } from './role.js';
 import { Session } from './session.js';
 import { Setting } from './setting.js';
@@ -12,7 +13,7 @@ import { TeaItem } from './teaItem.js';
 import { TeaRequest } from './teaRequest.js';
 import { User } from './user.js';
 
-export { AuditLog, Counter, Department, Migration, Notification, Permission, PushSubscription, Role, Session, Setting, TeaItem, TeaRequest, User };
+export { AuditLog, Counter, Department, Migration, Notification, Permission, PushSubscription, RealtimeTicket, Role, Session, Setting, TeaItem, TeaRequest, User };
 export { nextSequence } from './counter.js';
 export { GLOBAL_SETTINGS_ID } from './setting.js';
 export { CASE_INSENSITIVE } from './common.js';
@@ -27,6 +28,7 @@ export const allModels = [
   TeaRequest,
   Notification,
   PushSubscription,
+  RealtimeTicket,
   AuditLog,
   Session,
   Setting,

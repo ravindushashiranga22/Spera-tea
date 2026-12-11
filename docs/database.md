@@ -84,6 +84,11 @@ written as `findOneAndUpdate({_id, status: from}, …)` so two tea makers cannot
 `title` and `body` are written once, in the recipient's `preferredLanguage` at the time the notification is created.
 Indexes: `{recipientId:1, readAt:1, createdAt:-1}` · TTL `{createdAt:1}` expireAfterSeconds 90 days.
 
+### `realtime_tickets`
+Single-use tickets for opening the live connection directly to the API (web app on another domain).
+`ticketHash` (SHA-256 of the ticket), `tokenHash` (the session it stands for), `expiresAt` (60 s). Deleted when
+used. Indexes: `{ticketHash:1}` unique · TTL `{expiresAt:1}` expireAfterSeconds 0.
+
 ### `push_subscriptions`
 One browser or phone that receives Web Push for a user ([push-notifications.md](push-notifications.md)).
 `userId` → users, `endpoint` (≤1000, the push service URL for that browser), `keys.p256dh`, `keys.auth` (the

@@ -12,6 +12,14 @@ import {
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { io } from "socket.io-client"
 import { useAuth } from "@/components/auth/auth-provider"
+import { api } from "@/lib/api"
+
+/**
+ * Set when the API runs on another domain than this app (e.g. web on Vercel, API on Render): the live
+ * connection then goes straight there, authenticated with a single-use ticket, because hosting proxies
+ * often cannot pass WebSockets through. Unset: same-origin through this app's /socket.io proxy.
+ */
+const REALTIME_ORIGIN = process.env.NEXT_PUBLIC_REALTIME_ORIGIN?.replace(/\/+$/, "") || null
 
 export type RealtimeStatus = "connecting" | "live" | "offline"
 
@@ -60,8 +68,19 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     let retry: ReturnType<typeof setTimeout> | undefined
     let closed = false
 
-    // Same origin: the app proxies /socket.io to the API, so the HttpOnly session cookie is sent.
-    const socket = io({ path: SOCKET_PATH, addTrailingSlash: false, withCredentials: true })
+    const socket = REALTIME_ORIGIN
+      ? // Direct to the API: a fresh ticket for every (re)connection attempt; no cookies cross domains.
+        io(REALTIME_ORIGIN, {
+          path: SOCKET_PATH,
+          withCredentials: false,
+          auth: (cb) => {
+            api<{ ticket: string }>("/realtime/ticket", { method: "POST" })
+              .then((r) => cb({ ticket: r.ticket }))
+              .catch(() => cb({}))
+          },
+        })
+      : // Same origin: the app proxies /socket.io to the API, so the HttpOnly session cookie is sent.
+        io({ path: SOCKET_PATH, addTrailingSlash: false, withCredentials: true })
 
     /** Refused or dropped by the server: check the session (signs out if it ended), then try again. */
     const recheck = () => {

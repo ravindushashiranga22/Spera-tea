@@ -121,6 +121,14 @@ deleted.
 Path `/socket.io`; cookie-authenticated; server → client only. Events and payloads: see
 `packages/shared/src/realtime.ts` and [architecture.md §6](architecture.md#6-real-time-phase-5).
 
+
+**Direct connection (web app and API on different domains, e.g. Vercel + Render):** the web app is built with
+`NEXT_PUBLIC_REALTIME_ORIGIN` = the API's address and connects there instead of its own `/socket.io` proxy.
+It first calls `POST /realtime/ticket` (signed in, app Origin) → `{ticket, expiresAt}`: a single-use ticket valid
+60 s, stored only as a SHA-256 and tied to the caller's session. The handshake sends it as `auth: { ticket }`;
+unknown, used or expired tickets are refused with `UNAUTHENTICATED`. CORS allows only `APP_ORIGIN`, without
+credentials. Signing out or session revocation drops these sockets like cookie ones.
+
 ### Reports, settings, audit (Phase 6)
 All reports need `VIEW_REPORTS`, are read-only, and count requests by when they were placed
 (`createdAt` in `[from, to]`, both optional ISO instants unless stated). Optional `departmentId` on each.

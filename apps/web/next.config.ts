@@ -4,6 +4,9 @@ import type { NextConfig } from "next"
 /** Where the API listens. Browsers only ever talk to this app's origin; `/api/*` is proxied. */
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:4000"
 
+/** Optional: the API's public address when the live connection goes there directly (see lib/realtime.tsx). */
+const REALTIME_ORIGIN = process.env.NEXT_PUBLIC_REALTIME_ORIGIN ? new URL(process.env.NEXT_PUBLIC_REALTIME_ORIGIN).origin : null
+
 /**
  * Content Security Policy. Next.js inlines small bootstrap scripts, so script-src needs 'unsafe-inline'
  * (a nonce would force every page to render dynamically); everything else is limited to this origin.
@@ -15,8 +18,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  // Same-origin API and Socket.IO (ws/wss to this host).
-  "connect-src 'self'",
+  // Same-origin API and Socket.IO (ws/wss to this host), plus the API's own address for a direct live connection.
+  `connect-src 'self'${REALTIME_ORIGIN ? ` ${REALTIME_ORIGIN} ${REALTIME_ORIGIN.replace(/^http/, "ws")}` : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
