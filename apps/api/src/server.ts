@@ -5,6 +5,7 @@ import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { createDeps } from './deps.js';
 import { consoleLogger, createLogger } from './lib/logger.js';
 import { attachRealtime } from './realtime/socket.js';
+import { startHabitScheduler } from './services/habitScheduler.js';
 import { configurePush, webPushTransport } from './services/push.js';
 
 loadDotEnvFile();
@@ -34,12 +35,14 @@ logger.info(env.VAPID_PUBLIC_KEY ? 'web push enabled' : 'web push disabled (no V
 const server = createServer(createApp(deps));
 const realtime = attachRealtime(server, deps);
 server.listen(env.PORT, () => logger.info('api listening', { port: env.PORT }));
+const stopHabitScheduler = startHabitScheduler(logger);
 
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info('shutting down', { signal });
+  stopHabitScheduler();
   await realtime.close(); // also closes the HTTP server
   await disconnectDatabase();
   process.exit(0);

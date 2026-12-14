@@ -221,6 +221,22 @@ export function sendOrderStatusNotificationInBackground(userId: Id | string, ord
   });
 }
 
+/**
+ * "Your usual drink?" on the phone (docs/habit-nudges.md). Opens the dashboard, where the suggestion card
+ * lets the person change the drink, confirm or dismiss. It is stale after half an hour, so the push service
+ * drops it rather than delivering it late.
+ */
+export function sendHabitNudgeInBackground(userId: Id | string, text: { title: string; body?: string | undefined }): void {
+  if (!state) return;
+  deliverToUser(
+    userId,
+    { title: `☕ ${text.title}`, ...(text.body ? { body: text.body } : {}), url: '/dashboard', tag: 'habit-nudge' },
+    { ttl: 30 * 60, urgency: 'normal', topic: 'habit-nudge' },
+  ).catch((err: unknown) => {
+    log.error('push delivery crashed', { error: err instanceof Error ? err.message : String(err) });
+  });
+}
+
 /** "Send a test notification": proves the whole path to the caller's own devices. */
 export async function sendTestPush(actor: AuthContext): Promise<DeliveryResult> {
   requireEnabled();

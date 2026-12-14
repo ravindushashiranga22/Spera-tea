@@ -42,7 +42,8 @@ type RequestNoteStatus = 'ACCEPTED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'REJ
 export type NotificationMessageInput =
   | { kind: 'REQUEST_CREATED'; requestNo: number; requester: string; department: string; items: string }
   | { kind: 'REQUEST_STATUS'; status: RequestNoteStatus; requestNo: number; actor: string; items: string; reason?: string | undefined }
-  | { kind: 'ACCOUNT_REGISTERED'; fullName: string };
+  | { kind: 'ACCOUNT_REGISTERED'; fullName: string }
+  | { kind: 'HABIT_NUDGE'; item: string; time: string };
 
 const M = {
   en: {
@@ -54,6 +55,7 @@ const M = {
     REJECTED: (n: number) => `Request #${n} was rejected`,
     reason: (r: string) => `Reason: ${r}`,
     registered: (name: string) => ({ title: 'New account waiting for approval', body: `${name} signed up. Review it under Employees.` }),
+    habit: (item: string, time: string) => ({ title: `Your usual ${item}?`, body: `Looks like your usual ${time} ${item} hasn't been ordered today. Want to place it?` }),
   },
   si: {
     created: (p: { n: number; who: string; dep: string; items: string }) => ({ title: `නව ඉල්ලීමක් #${p.n}`, body: `${p.who} (${p.dep}): ${p.items}` }),
@@ -64,6 +66,7 @@ const M = {
     REJECTED: (n: number) => `ඉල්ලීම #${n} ප්‍රතික්ෂේප කළා`,
     reason: (r: string) => `හේතුව: ${r}`,
     registered: (name: string) => ({ title: 'අනුමැතිය බලාපොරොත්තුවෙන් නව ගිණුමක්', body: `${name} ලියාපදිංචි විය. සේවකයින් යටතේ එය පරීක්ෂා කරන්න.` }),
+    habit: (item: string, time: string) => ({ title: `ඔබ සුපුරුදු ${item} ද?`, body: `ඔබ සාමාන්‍යයෙන් ${time} ට ගන්නා ${item} අද තවම ඇණවුම් කර නැති බව පෙනේ. දැන් ඇණවුම් කරන්නද?` }),
   },
   ta: {
     created: (p: { n: number; who: string; dep: string; items: string }) => ({ title: `புதிய கோரிக்கை #${p.n}`, body: `${p.who} (${p.dep}): ${p.items}` }),
@@ -74,6 +77,7 @@ const M = {
     REJECTED: (n: number) => `கோரிக்கை #${n} நிராகரிக்கப்பட்டது`,
     reason: (r: string) => `காரணம்: ${r}`,
     registered: (name: string) => ({ title: 'ஒப்புதலுக்காகக் காத்திருக்கும் புதிய கணக்கு', body: `${name} பதிவு செய்துள்ளார். பணியாளர்கள் பகுதியில் சரிபார்க்கவும்.` }),
+    habit: (item: string, time: string) => ({ title: `உங்கள் வழக்கமான ${item}?`, body: `நீங்கள் வழக்கமாக ${time} மணிக்கு எடுக்கும் ${item} இன்று இன்னும் ஆர்டர் செய்யப்படவில்லை. இப்போது ஆர்டர் செய்யவா?` }),
   },
 } as const;
 
@@ -85,6 +89,8 @@ export function notificationMessage(lang: Language, m: NotificationMessageInput)
       return t.created({ n: m.requestNo, who: m.requester, dep: m.department, items: m.items });
     case 'ACCOUNT_REGISTERED':
       return t.registered(m.fullName);
+    case 'HABIT_NUDGE':
+      return t.habit(m.item, m.time);
     case 'REQUEST_STATUS':
       switch (m.status) {
         case 'ACCEPTED':

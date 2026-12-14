@@ -28,6 +28,8 @@ Tea maker changes a status ──► API saves change + in-app notification (one
   deleted. Failures are logged and never affect the status change. Endpoints are listed in
   [api-contracts.md](api-contracts.md#phone-notifications-web-push), the collection in
   [database.md](database.md#push_subscriptions).
+- **Habit suggestions**: "Your usual drink?" reminders ([habit-nudges.md](habit-nudges.md)) are pushed too, with a ☕,
+  opening the dashboard; they expire after 30 minutes.
 - **Language**: messages use the same text as the in-app notification, in each person's language (English,
   Sinhala, Tamil), with a status icon: ✅ accepted, 🫖 preparing, ☕ ready, 🙌 delivered, ❌ rejected.
 

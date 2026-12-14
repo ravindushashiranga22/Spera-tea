@@ -14,6 +14,7 @@
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "admin:create": "tsx src/scripts/create-admin.ts",
     "push:keys": "tsx src/scripts/push-keys.ts",
+    "habits:simulate": "tsx src/scripts/habits-simulate.ts",
     "perf": "vitest run -c vitest.perf.config.ts"
   },
   "dependencies": {

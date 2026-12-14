@@ -7,12 +7,13 @@ import { people } from "./messages/people"
 import { org } from "./messages/org"
 import { access } from "./messages/access"
 import { insights } from "./messages/insights"
+import { habits } from "./messages/habits"
 
 /**
  * Every namespace module exports `{ en, si, ta }`; `si` and `ta` are typed as the English object, so a
  * missing or extra key fails the type check.
  */
-const modules = [common, tea, auth, notify, people, org, access, insights] as const
+const modules = [common, tea, auth, notify, people, org, access, insights, habits] as const
 
 type Merge<T extends readonly unknown[]> = T extends readonly [infer H, ...infer R] ? (H extends { en: infer E } ? E : never) & Merge<R> : unknown
 export type Dictionary = Merge<typeof modules>

@@ -34,6 +34,7 @@ users 1───* sessions          users 1───* auditLogs (actorId)
 | `lastLoginAt` | Date | optional |
 | `authVersion` | int | incremented on role/status/password change (socket + cache invalidation) |
 | `preferredLanguage` | `en` \| `si` \| `ta` | default `en`; interface and notification language (see [i18n.md](i18n.md)) |
+| `habitNudgesOptOut` | bool | default `false`; missing on older documents means not opted out ([habit-nudges.md](habit-nudges.md)) |
 
 Indexes: `{email:1}` unique · `{employeeId:1}` unique · `{departmentId:1}` · `{roleIds:1}` ·
 `{status:1, fullName:1}` (admin list) · text-free search via anchored, escaped regex on `fullName`/`email`/`employeeId`.
@@ -84,6 +85,14 @@ written as `findOneAndUpdate({_id, status: from}, …)` so two tea makers cannot
 `title` and `body` are written once, in the recipient's `preferredLanguage` at the time the notification is created.
 Indexes: `{recipientId:1, readAt:1, createdAt:-1}` · TTL `{createdAt:1}` expireAfterSeconds 90 days.
 
+### `habitNudges`
+One "your usual drink?" suggestion for one person on one office-local day ([habit-nudges.md](habit-nudges.md)).
+`userId` → users, `day` (`YYYY-MM-DD` in the office time zone), `habitKey` (`<teaItemId>@<minuteOfDay>`),
+`minuteOfDay` (0–1439), `pattern` (`WEEKDAYS` | `ALL`), `suggestion` (`teaItemId`, `name`, `nameI18n?`, `quantity`,
+`instructions?`, a snapshot), `status` (`SENT` | `ORDERED` | `DISMISSED`), `requestId` → teaRequests (when ordered),
+`closedAt`. Indexes: `{userId:1, day:1, habitKey:1}` **unique** (one suggestion per habit per day, even with two
+servers) · TTL `{createdAt:1}` expireAfterSeconds 35 days.
+
 ### `realtime_tickets`
 Single-use tickets for opening the live connection directly to the API (web app on another domain).
 `ticketHash` (SHA-256 of the ticket), `tokenHash` (the session it stands for), `expiresAt` (60 s). Deleted when
@@ -108,7 +117,10 @@ Retention: kept indefinitely (no TTL). Archiving or deleting old entries needs t
 
 ### `settings` (single document `_id: "global"`)
 `maxOpenRequestsPerUser` (1–10, default 2), `notificationSoundDefault` (bool, default true),
-`requestCutoffMessage` (≤200, optional). Validated by the same Zod schema as the API.
+`requestCutoffMessage` (≤200, optional), and for habit suggestions `habitNudgesEnabled` (default true),
+`officeTimeZone` (IANA name, default `Asia/Colombo`), `officeWeekdaysOnly` (default true), `officeStartHour`
+(default 7), `officeEndHour` (default 18). A field missing from an older document reads as its default (no data
+migration). Validated by the same Zod schema as the API.
 
 ### `counters`
 `{_id: string, seq: number}` – atomic sequence generator (`teaRequest`), and guard documents bumped inside

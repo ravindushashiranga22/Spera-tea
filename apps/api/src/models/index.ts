@@ -1,6 +1,7 @@
 import { AuditLog } from './auditLog.js';
 import { Counter } from './counter.js';
 import { Department } from './department.js';
+import { HabitNudge } from './habitNudge.js';
 import { Migration } from './migration.js';
 import { Notification } from './notification.js';
 import { Permission } from './permission.js';
@@ -13,7 +14,7 @@ import { TeaItem } from './teaItem.js';
 import { TeaRequest } from './teaRequest.js';
 import { User } from './user.js';
 
-export { AuditLog, Counter, Department, Migration, Notification, Permission, PushSubscription, RealtimeTicket, Role, Session, Setting, TeaItem, TeaRequest, User };
+export { AuditLog, Counter, Department, HabitNudge, Migration, Notification, Permission, PushSubscription, RealtimeTicket, Role, Session, Setting, TeaItem, TeaRequest, User };
 export { nextSequence } from './counter.js';
 export { GLOBAL_SETTINGS_ID } from './setting.js';
 export { CASE_INSENSITIVE } from './common.js';
@@ -27,6 +28,7 @@ export const allModels = [
   TeaItem,
   TeaRequest,
   Notification,
+  HabitNudge,
   PushSubscription,
   RealtimeTicket,
   AuditLog,

@@ -15,7 +15,7 @@ import { notFound } from '../lib/errors.js';
 import { page } from '../lib/query.js';
 import { Notification, Role, User } from '../models/index.js';
 import { realtime } from '../realtime/hub.js';
-import { sendOrderStatusNotificationInBackground } from './push.js';
+import { sendHabitNudgeInBackground, sendOrderStatusNotificationInBackground } from './push.js';
 import type { AuthContext } from './authContext.js';
 
 type Id = Types.ObjectId;
@@ -72,12 +72,14 @@ export async function createNotifications(items: NewNotification[]): Promise<Not
 
 /**
  * After commit: push each saved notification to its recipient's sockets (in-app bell and toast) and, for order
- * updates, to the phones and browsers the recipient enabled for Web Push.
+ * updates and habit suggestions, to the phones and browsers the recipient enabled for Web Push.
  */
 export function publishNotifications(saved: NotificationLike[]): void {
   for (const n of saved) {
     if (n.type === 'REQUEST_STATUS_CHANGED' && n.requestId && n.status) {
       sendOrderStatusNotificationInBackground(n.recipientId, { requestId: n.requestId, status: n.status, title: n.title, body: n.body ?? undefined });
+    } else if (n.type === 'HABIT_NUDGE') {
+      sendHabitNudgeInBackground(n.recipientId, { title: n.title, body: n.body ?? undefined });
     }
     realtime().toUser(String(n.recipientId), REALTIME_EVENTS.notificationCreated, {
       eventId: randomUUID(),

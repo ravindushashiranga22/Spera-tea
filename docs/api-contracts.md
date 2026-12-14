@@ -29,7 +29,7 @@ Base path `/api`. JSON only. Request/response schemas are the Zod schemas export
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
 | 403 | `FORBIDDEN`, `ACCOUNT_INACTIVE`, `ACCOUNT_PENDING`, `PASSWORD_CHANGE_REQUIRED` |
 | 404 | `NOT_FOUND` |
-| 409 | `CONFLICT` (duplicate/unique), `STALE_STATE` (status changed meanwhile), `LAST_ADMIN`, `ITEM_UNAVAILABLE`, `OPEN_REQUEST_LIMIT`, `PUSH_DISABLED` (no VAPID keys on the server), `NO_PUSH_DEVICE` (test push with no device) |
+| 409 | `CONFLICT` (duplicate/unique), `STALE_STATE` (status changed meanwhile), `LAST_ADMIN`, `ITEM_UNAVAILABLE`, `OPEN_REQUEST_LIMIT`, `PUSH_DISABLED` (no VAPID keys on the server), `NO_PUSH_DEVICE` (test push with no device), `NUDGE_CLOSED` (habit suggestion already ordered or dismissed) |
 | 429 | `RATE_LIMITED` |
 | 500 | `INTERNAL_ERROR` (no internals exposed) |
 
@@ -117,6 +117,19 @@ requester's devices after the commit: payload `{title, body?, url:"/dashboard", 
 recipient's language, TTL 1 hour, urgency high for Ready/Rejected. Push services answering 404/410 get the device
 deleted.
 
+### Habit suggestions ("your usual drink?")
+All need `CREATE_TEA_REQUEST` and touch only the caller's own data ([how it works](habit-nudges.md)).
+- `GET /habits/me` → `{enabled, officeEnabled, habits:[{teaItemId, name, nameI18n?, quantity, instructions?, minuteOfDay, days, pattern: WEEKDAYS|ALL}]}`.
+- `PUT /habits/preferences` `{enabled}` → same as `/habits/me`. Off also dismisses today's open suggestions.
+- `GET /habits/nudges` → today's open suggestions `[{id, day, status, minuteOfDay, pattern, suggestion:{teaItemId, name, nameI18n?, quantity, instructions?}, createdAt}]`; empty when the office switched it off; a suggestion is hidden once the caller orders anything after it was sent.
+- `POST /habits/nudges/:id/dismiss` → the suggestion, `status: DISMISSED`. Idempotent; 409 `NUDGE_CLOSED` if it was ordered.
+- `POST /habits/nudges/:id/confirm` body: `createTeaRequestSchema` (any items, quantities and note) → 201 `{nudge, request}`.
+  Runs the normal request rules (so `ITEM_UNAVAILABLE`, `OPEN_REQUEST_LIMIT` and the rest can come back, and the
+  suggestion is then reopened). 409 `NUDGE_CLOSED` if already ordered or dismissed. Someone else's id → 404.
+
+Suggestions are created by the API's own 5-minute check, not by a request. Each one is a `HABIT_NUDGE`
+notification (bell, toast, and phone push with `url:"/dashboard"`, `tag:"habit-nudge"`, TTL 30 minutes).
+
 ### Socket.IO (Phase 5)
 Path `/socket.io`; cookie-authenticated; server → client only. Events and payloads: see
 `packages/shared/src/realtime.ts` and [architecture.md §6](architecture.md#6-real-time-phase-5).
@@ -143,7 +156,8 @@ Types: `packages/shared/src/schemas/reports.ts`.
 | `GET /reports/tea-makers` | per person: `accepted`, `rejected`, `delivered` (whoever took that step), `avgSecondsToReady` (accept → ready, credited to the accepter) |
 
 `GET /settings` — any signed-in user (no secrets) → `{maxOpenRequestsPerUser, notificationSoundDefault,
-requestCutoffMessage?, updatedAt}`. `PUT /settings` — `MANAGE_SYSTEM_SETTINGS`; partial; an empty
+requestCutoffMessage?, habitNudgesEnabled, officeTimeZone, officeWeekdaysOnly, officeStartHour, officeEndHour, updatedAt}`.
+`officeTimeZone` must be a known IANA zone and `officeEndHour` (1–24) later than `officeStartHour` (0–23), else 400. `PUT /settings` — `MANAGE_SYSTEM_SETTINGS`; partial; an empty
 `requestCutoffMessage` clears it; audited as `SETTINGS_UPDATED` with field-level changes.
 `GET /audit-logs?action&actorId&targetType&from&to&page&pageSize` — `VIEW_AUDIT_LOGS`; newest first; items
 `{id, action, actor{id, fullName}|null, targetType?, targetId?, changes?, ip?, createdAt}`.

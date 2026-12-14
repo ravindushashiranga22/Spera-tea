@@ -42,6 +42,8 @@ const userSchema = new Schema(
     mustChangePassword: { type: Boolean, default: true },
     /** UI and notification language; follows the user across devices. */
     preferredLanguage: { type: String, enum: LANGUAGES, default: 'en' },
+    /** The person switched off "your usual drink" suggestions (docs/habit-nudges.md). Missing = not opted out. */
+    habitNudgesOptOut: { type: Boolean, default: false },
     phone: { type: String, trim: true, maxlength: LIMITS.phoneMax },
     jobTitle: { type: String, trim: true, maxlength: LIMITS.jobTitleMax },
     lastLoginAt: { type: Date },

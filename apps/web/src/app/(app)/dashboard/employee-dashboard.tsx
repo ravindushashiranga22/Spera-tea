@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { EmptyState, ErrorState, PageHeader } from "@/components/states"
+import { HabitNudges, HabitPreferences } from "@/components/tea/habit-nudge"
 import { OrderForm } from "@/components/tea/order-form"
 import { CancelRequestDialog, RequestDetailDialog } from "@/components/tea/request-dialogs"
 import { RequestProgress, RequestStatusBadge, useItemsSummary } from "@/components/tea/request-status"
@@ -68,6 +69,8 @@ export function EmployeeDashboard() {
           <p className="break-words">{notice}</p>
         </div>
       )}
+
+      {canOrder && <HabitNudges menu={menu.data} onPlaced={refreshLists} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         {canOrder ? (
@@ -151,6 +154,7 @@ export function EmployeeDashboard() {
       </div>
 
       <PushSettings />
+      {canOrder && <HabitPreferences />}
 
       <RequestDetailDialog request={detail} onClose={() => setDetail(null)} />
       <CancelRequestDialog

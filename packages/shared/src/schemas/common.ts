@@ -61,6 +61,7 @@ export const ERROR_CODES = [
   'RATE_LIMITED',
   'PUSH_DISABLED',
   'NO_PUSH_DEVICE',
+  'NUDGE_CLOSED',
   'INTERNAL_ERROR',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

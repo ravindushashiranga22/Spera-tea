@@ -16,6 +16,7 @@ import { apiRateLimit } from './http/rateLimit.js';
 import { mountRoutes, publicRoute, sessionRoute, type RouteDef } from './http/route.js';
 import { departmentRoutes, employeeRoutes, roleRoutes } from './routes/admin.js';
 import { notificationRoutes } from './routes/notifications.js';
+import { habitRoutes } from './routes/habits.js';
 import { realtimeRoutes } from './routes/realtime.js';
 import { reportRoutes } from './routes/reports.js';
 import { teaItemRoutes, teaRequestRoutes } from './routes/tea.js';
@@ -40,6 +41,7 @@ export function buildRoutes(deps: AppDeps): RouteDef[] {
     ...teaItemRoutes(),
     ...teaRequestRoutes(),
     ...notificationRoutes(),
+    ...habitRoutes(),
     ...realtimeRoutes(),
     ...reportRoutes(),
   ];

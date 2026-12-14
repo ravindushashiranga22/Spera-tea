@@ -15,3 +15,4 @@ export * from './schemas/audit.js';
 export * from './schemas/notifications.js';
 export * from './i18n.js';
 export * from './schemas/push.js';
+export * from './schemas/habits.js';

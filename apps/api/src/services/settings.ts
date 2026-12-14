@@ -1,5 +1,6 @@
-import { DEFAULT_SETTINGS, type Settings } from '@spera-tea/shared';
+import { DEFAULT_SETTINGS, isValidTimeZone, type Settings } from '@spera-tea/shared';
 import type { Request } from 'express';
+import { badRequest } from '../lib/errors.js';
 import { GLOBAL_SETTINGS_ID, Setting } from '../models/index.js';
 import { audit, diff } from './audit.js';
 import type { AuthContext } from './authContext.js';
@@ -11,6 +12,11 @@ interface SettingLike {
   maxOpenRequestsPerUser: number;
   notificationSoundDefault: boolean;
   requestCutoffMessage?: string | null;
+  habitNudgesEnabled?: boolean | null;
+  officeTimeZone?: string | null;
+  officeWeekdaysOnly?: boolean | null;
+  officeStartHour?: number | null;
+  officeEndHour?: number | null;
   updatedAt?: Date;
 }
 
@@ -18,6 +24,12 @@ const toDto = (s: SettingLike | null): SettingsDto => ({
   maxOpenRequestsPerUser: s?.maxOpenRequestsPerUser ?? DEFAULT_SETTINGS.maxOpenRequestsPerUser,
   notificationSoundDefault: s?.notificationSoundDefault ?? DEFAULT_SETTINGS.notificationSoundDefault,
   ...(s?.requestCutoffMessage ? { requestCutoffMessage: s.requestCutoffMessage } : {}),
+  // Settings saved before habit nudges existed have none of these: use the defaults.
+  habitNudgesEnabled: s?.habitNudgesEnabled ?? DEFAULT_SETTINGS.habitNudgesEnabled,
+  officeTimeZone: s?.officeTimeZone && isValidTimeZone(s.officeTimeZone) ? s.officeTimeZone : DEFAULT_SETTINGS.officeTimeZone,
+  officeWeekdaysOnly: s?.officeWeekdaysOnly ?? DEFAULT_SETTINGS.officeWeekdaysOnly,
+  officeStartHour: s?.officeStartHour ?? DEFAULT_SETTINGS.officeStartHour,
+  officeEndHour: s?.officeEndHour ?? DEFAULT_SETTINGS.officeEndHour,
   updatedAt: s?.updatedAt ? s.updatedAt.toISOString() : null,
 });
 
@@ -29,6 +41,13 @@ export async function getSettings(): Promise<SettingsDto> {
 export async function updateSettings(actor: AuthContext, input: Partial<Settings>, req: Request): Promise<SettingsDto> {
   const doc = await inTransaction(async () => {
     const before = toDto(await Setting.findById(GLOBAL_SETTINGS_ID).lean<SettingLike>());
+    const start = input.officeStartHour ?? before.officeStartHour;
+    const end = input.officeEndHour ?? before.officeEndHour;
+    if (start >= end) {
+      throw badRequest('Office hours must end after they start.', [
+        { path: input.officeEndHour !== undefined ? 'officeEndHour' : 'officeStartHour', message: 'Must end after the start hour' },
+      ]);
+    }
     const set: Record<string, unknown> = {};
     const unset: Record<string, 1> = {};
     for (const [key, value] of Object.entries(input)) {
