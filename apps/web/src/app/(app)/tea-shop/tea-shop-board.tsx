@@ -76,7 +76,7 @@ function Board() {
         title={t.shop.title}
         description={t.shop.text}
         actions={
-          <Button variant="outline" asChild>
+          <Button asChild>
             <Link href="/tea-shop/history">{t.shop.requestHistory}</Link>
           </Button>
         }

@@ -61,7 +61,7 @@ function Overview() {
         title={tr.overview.title}
         description={tr.overview.text}
         actions={
-          <Button variant="outline" asChild>
+          <Button asChild>
             <Link href="/admin/reports">{tr.overview.detailedReports}</Link>
           </Button>
         }

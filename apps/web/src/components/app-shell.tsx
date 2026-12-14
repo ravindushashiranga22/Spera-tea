@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pendingSignups = usePendingSignups()
   const badge = (href: string) =>
     href === "/admin/employees" && pendingSignups.count > 0 ? (
-      <span className="ml-auto rounded-full bg-amber-500 px-1.5 text-xs font-medium text-white tabular-nums" aria-label={t.nav.waitingForApproval(pendingSignups.count)}>
+      <span className="ml-auto rounded-full bg-amber-700 px-1.5 text-xs font-medium text-white tabular-nums" aria-label={t.nav.waitingForApproval(pendingSignups.count)}>
         {pendingSignups.count}
       </span>
     ) : null

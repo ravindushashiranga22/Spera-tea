@@ -34,11 +34,27 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // richColors palette, mapped onto the coffee theme (docs/theme.md):
+          // success = vanilla with chocolate text, error = a light brick tint,
+          // warning = citrus, info = the plain card.
+          "--success-bg": "var(--secondary)",
+          "--success-text": "var(--secondary-foreground)",
+          "--success-border": "color-mix(in oklab, var(--primary) 30%, var(--secondary))",
+          "--error-bg": "color-mix(in oklab, var(--destructive) 10%, var(--popover))",
+          "--error-text": "var(--destructive)",
+          "--error-border": "color-mix(in oklab, var(--destructive) 35%, var(--popover))",
+          "--warning-bg": "var(--accent)",
+          "--warning-text": "var(--accent-foreground)",
+          "--warning-border": "color-mix(in oklab, var(--primary) 25%, var(--accent))",
+          "--info-bg": "var(--popover)",
+          "--info-text": "var(--popover-foreground)",
+          "--info-border": "var(--border)",
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          actionButton: "bg-primary! text-primary-foreground!",
         },
       }}
       {...props}

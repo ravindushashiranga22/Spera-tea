@@ -255,7 +255,7 @@ function Employees() {
                               <Button size="sm" onClick={() => setApproving(e)} aria-label={t.people.approveName(e.fullName)}>
                                 <Check aria-hidden /> {t.people.approve}
                               </Button>
-                              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => reject(e)} aria-label={t.people.rejectName(e.fullName)}>
+                              <Button size="sm" variant="destructive" onClick={() => reject(e)} aria-label={t.people.rejectName(e.fullName)}>
                                 <X aria-hidden /> {t.people.reject}
                               </Button>
                             </>

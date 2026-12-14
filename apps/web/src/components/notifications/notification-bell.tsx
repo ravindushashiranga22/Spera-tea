@@ -106,7 +106,7 @@ export function NotificationBell() {
         <Button variant="ghost" size="icon" className="relative" aria-label={count ? t.notify.unread(count) : t.notify.notifications}>
           <Bell />
           {count > 0 && (
-            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-medium text-white">
+            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-medium text-white dark:text-background">
               {count > 99 ? "99+" : count}
             </span>
           )}

@@ -19,12 +19,12 @@ import { activeDictionary, apiErrorMessage } from "@/i18n/translate"
 import { formatDate } from "@/i18n/dates"
 
 /** The single next step for each open status, and the permission it needs (mirrors the API's status machine). */
-type Step = { to: RequestStatus; label: "accept" | "startPreparing" | "markReady" | "markDelivered"; icon: LucideIcon; tone: string; permission: "ACCEPT_TEA_REQUEST" | "UPDATE_REQUEST_STATUS" }
+type Step = { to: RequestStatus; label: "accept" | "startPreparing" | "markReady" | "markDelivered"; icon: LucideIcon; permission: "ACCEPT_TEA_REQUEST" | "UPDATE_REQUEST_STATUS" }
 const NEXT: Partial<Record<RequestStatus, Step>> = {
-  PENDING: { to: "ACCEPTED", label: "accept", icon: Check, tone: "bg-sky-600 text-white hover:bg-sky-700", permission: "ACCEPT_TEA_REQUEST" },
-  ACCEPTED: { to: "PREPARING", label: "startPreparing", icon: Flame, tone: "bg-violet-600 text-white hover:bg-violet-700", permission: "UPDATE_REQUEST_STATUS" },
-  PREPARING: { to: "READY", label: "markReady", icon: BellRing, tone: "bg-emerald-600 text-white hover:bg-emerald-700", permission: "UPDATE_REQUEST_STATUS" },
-  READY: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, tone: "", permission: "UPDATE_REQUEST_STATUS" },
+  PENDING: { to: "ACCEPTED", label: "accept", icon: Check, permission: "ACCEPT_TEA_REQUEST" },
+  ACCEPTED: { to: "PREPARING", label: "startPreparing", icon: Flame, permission: "UPDATE_REQUEST_STATUS" },
+  PREPARING: { to: "READY", label: "markReady", icon: BellRing, permission: "UPDATE_REQUEST_STATUS" },
+  READY: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, permission: "UPDATE_REQUEST_STATUS" },
 }
 
 /** Re-renders every 30 s so "5 min ago" stays current. */
@@ -126,12 +126,12 @@ export function QueueCard({
         {/* Phones: full-width buttons, the main action wider, with a clear gap from Reject. */}
         <div className="flex w-full gap-3 sm:w-auto sm:gap-2">
           {r.status === "PENDING" && can("REJECT_TEA_REQUEST") && (
-            <Button variant="outline" size="sm" className="flex-1 border-destructive/40 text-destructive hover:bg-destructive/10 sm:flex-none" disabled={busy} onClick={() => onReject(r)}>
+            <Button variant="destructive" size="sm" className="flex-1 sm:flex-none" disabled={busy} onClick={() => onReject(r)}>
               <X aria-hidden /> {t.shop.reject}
             </Button>
           )}
           {next && can(next.permission) && (
-            <Button size="sm" className={cn("flex-[2] sm:flex-none", next.tone)} disabled={busy} onClick={advance}>
+            <Button size="sm" className="flex-[2] sm:flex-none" disabled={busy} onClick={advance}>
               {busy ? <Loader2 className="animate-spin" aria-hidden /> : <next.icon aria-hidden />}
               {t.shop[next.label]}
             </Button>
