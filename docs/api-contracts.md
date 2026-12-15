@@ -51,7 +51,7 @@ Base path `/api`. JSON only. Request/response schemas are the Zod schemas export
 | Method | Path | Body / query | Permission |
 |---|---|---|---|
 | GET | `/employees` | `employeeListQuerySchema` (search, departmentId, roleId, status) | `MANAGE_EMPLOYEES` |
-| POST | `/employees` | `createEmployeeSchema` → returns user + one-time temporary password | `MANAGE_EMPLOYEES` (+`MANAGE_ROLES` if `roleIds` non-empty) |
+| POST | `/employees` | `createEmployeeSchema` (`employeeId` optional: left out, the server assigns `EMP-` + 8 random characters) → returns user + one-time temporary password | `MANAGE_EMPLOYEES` (+`MANAGE_ROLES` if `roleIds` non-empty) |
 | GET | `/employees/:id` | – | `MANAGE_EMPLOYEES` |
 | PUT | `/employees/:id` | `updateEmployeeSchema` (profile + department) | `MANAGE_EMPLOYEES` |
 | PATCH | `/employees/:id/status` | `employeeStatusSchema` | `MANAGE_EMPLOYEES` (last-admin guard) |

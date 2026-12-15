@@ -22,7 +22,7 @@ users 1───* sessions          users 1───* auditLogs (actorId)
 ### `users`
 | Field | Type | Rules |
 |---|---|---|
-| `employeeId` | string | required, trimmed, 1–32, **unique** |
+| `employeeId` | string | required, trimmed, 1–32, **unique**; assigned by the server when not given (`EMP-…` for admin-created accounts, `SU-…` for sign-ups); editable under Edit details |
 | `fullName` | string | required, 1–120 |
 | `email` | string | required, lowercased, trimmed, email format, **unique** |
 | `passwordHash` | string | required, `select: false`, never serialized |

@@ -8,6 +8,7 @@ import { audit } from './audit.js';
 import type { PasswordHasher } from './passwords.js';
 import { createNotifications, employeeManagerIds, publishNotifications } from './notifications.js';
 import { inTransaction } from './rbac.js';
+import { freeEmployeeId } from './employeeIds.js';
 import { hashToken } from './sessions.js';
 
 /** The active roles an administrator opened for sign-up. Names only. */
@@ -31,7 +32,7 @@ export async function register(input: RegisterInput, deps: { hasher: PasswordHas
   if (await User.exists({ email: input.email })) {
     throw new AppError(409, 'CONFLICT', 'That email is already registered.', [{ path: 'email', message: 'This email is already registered' }]);
   }
-  const employeeId = await freeEmployeeId();
+  const employeeId = await freeEmployeeId('SU');
 
   const passwordHash = await deps.hasher.hash(input.password);
   // Only the hash is stored; the key itself goes back to this browser once.
@@ -81,10 +82,3 @@ export async function registrationStatus(token: string): Promise<RegistrationSta
 }
 
 /** "SU-" + 8 random characters: self-registered, until an administrator sets the real employee ID. */
-async function freeEmployeeId(): Promise<string> {
-  for (let i = 0; i < 5; i++) {
-    const id = `SU-${randomBytes(5).toString('hex').toUpperCase().slice(0, 8)}`;
-    if (!(await User.exists({ employeeId: id }))) return id;
-  }
-  throw new AppError(503, 'INTERNAL_ERROR', 'Could not create the account right now. Please try again.');
-}

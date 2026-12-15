@@ -9,6 +9,7 @@ import { audit, diff } from './audit.js';
 import type { AuthContext } from './authContext.js';
 import { permissionsOfUser } from './authContext.js';
 import { toEmployeeDto, toEmployeeDtos } from './dto.js';
+import { freeEmployeeId } from './employeeIds.js';
 import { generateTemporaryPassword, type PasswordHasher } from './passwords.js';
 import { assertCanGrant, assertDominates, inTransaction, withAdminGuard } from './rbac.js';
 import { realtime } from '../realtime/hub.js';
@@ -74,16 +75,17 @@ export async function createEmployee(actor: AuthContext, input: CreateEmployeeIn
   }
   await assertActiveDepartment(input.departmentId);
 
+  const employeeId = input.employeeId ?? (await freeEmployeeId('EMP'));
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hasher.hash(temporaryPassword);
   const user = await inTransaction(async () => {
-    const [created] = await User.create([{ ...input, passwordHash, mustChangePassword: true, status: 'ACTIVE' }]);
+    const [created] = await User.create([{ ...input, employeeId, passwordHash, mustChangePassword: true, status: 'ACTIVE' }]);
     await audit(req, {
       actorId: actor.user._id,
       action: 'EMPLOYEE_CREATED',
       targetType: 'user',
       targetId: String(created!._id),
-      changes: { employeeId: input.employeeId, email: input.email, departmentId: input.departmentId, roleIds: input.roleIds },
+      changes: { employeeId, email: input.email, departmentId: input.departmentId, roleIds: input.roleIds },
     });
     return created!;
   });

@@ -69,6 +69,19 @@ describe('employee administration', () => {
     expect(await AuditLog.exists({ action: 'EMPLOYEE_CREATED' })).toBeTruthy();
   });
 
+  it('assigns an employee ID when none is given, and keeps one that is', async () => {
+    const { employeeId: _omit, ...withoutId } = newEmployee('105');
+    void _omit;
+    const auto = await send(admin, 'post', '/api/employees', withoutId).expect(201);
+    expect(auto.body.employee.employeeId).toMatch(/^EMP-[0-9A-F]{8}$/);
+    const audited = await AuditLog.findOne({ action: 'EMPLOYEE_CREATED', targetId: auto.body.employee.id }).lean();
+    expect(audited?.changes).toMatchObject({ employeeId: auto.body.employee.employeeId });
+
+    const given = await send(admin, 'post', '/api/employees', newEmployee('106')).expect(201);
+    expect(given.body.employee.employeeId).toBe(newEmployee('106').employeeId);
+    expect((await send(admin, 'post', '/api/employees', { ...withoutId, email: 'x.105@example.com', employeeId: '' })).status).toBe(400);
+  });
+
   it('rejects duplicates, inactive departments, unknown roles and unknown fields', async () => {
     await send(admin, 'post', '/api/employees', newEmployee('101')).expect(201);
     expect((await send(admin, 'post', '/api/employees', newEmployee('101b', { email: 'EMPLOYEE.101@example.com' }))).status).toBe(409);

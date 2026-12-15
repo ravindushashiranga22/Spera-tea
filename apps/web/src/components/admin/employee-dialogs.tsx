@@ -54,7 +54,8 @@ export function EmployeeFormDialog({
   useEffect(() => {
     if (!open) return
     form.reset({
-      employeeId: employee?.employeeId ?? "",
+      // New employees get an ID from the server; only editing shows (and can change) it.
+      employeeId: employee?.employeeId,
       fullName: employee?.fullName ?? "",
       email: employee?.email ?? "",
       departmentId: employee?.department?.id ?? "",
@@ -102,9 +103,9 @@ export function EmployeeFormDialog({
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {text("fullName", t.people.fullName)}
-              {text("employeeId", t.people.colEmployeeId)}
+              {employee ? text("employeeId", t.people.colEmployeeId) : text("email", t.people.email, "email")}
             </div>
-            {text("email", t.people.email, "email")}
+            {employee && text("email", t.people.email, "email")}
             <Field data-invalid={!!errors.departmentId}>
               <FieldLabel htmlFor="departmentId">{t.people.department}</FieldLabel>
               <Controller

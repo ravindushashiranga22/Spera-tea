@@ -29,6 +29,8 @@ const employeeFields = {
 
 export const createEmployeeSchema = z.strictObject({
   ...employeeFields,
+  /** Optional: the server assigns one (EMP-xxxxxxxx) when it is left out. */
+  employeeId: employeeFields.employeeId.optional(),
   roleIds: uniqueIds.default([]),
 });
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
