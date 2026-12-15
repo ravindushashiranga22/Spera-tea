@@ -108,7 +108,7 @@ function History_() {
                   <TableHead>{t.tea.colItems}</TableHead>
                   <TableHead>{t.common.status}</TableHead>
                   <TableHead>{t.tea.colPlaced}</TableHead>
-                  <TableHead className="w-24">
+                  <TableHead className="w-px text-right">
                     <span className="sr-only">{t.common.actions}</span>
                   </TableHead>
                 </TableRow>
@@ -131,7 +131,7 @@ function History_() {
                     <TableCell data-label={t.tea.colPlaced} className="text-xs text-muted-foreground">
                       {dateTime(r.createdAt)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       {r.canCancel && (
                         <Button variant="ghost" size="sm" onClick={() => setCancelling(r)}>
                           {t.tea.cancel}

@@ -70,7 +70,7 @@ function Departments() {
               <TableRow>
                 <TableHead>{t.departments.colDepartment}</TableHead>
                 <TableHead>{t.departments.colActive}</TableHead>
-                <TableHead className="w-24">
+                <TableHead className="w-px text-right">
                   <span className="sr-only">{t.common.actions}</span>
                 </TableHead>
               </TableRow>
@@ -89,7 +89,7 @@ function Departments() {
                       <StatusBadge active={d.isActive} activeLabel={t.common.active} inactiveLabel={t.common.inactive} />
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right">
                     <Button variant="ghost" size="sm" onClick={() => setEditing(d)}>
                       {t.common.edit}
                     </Button>

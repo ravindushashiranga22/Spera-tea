@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useApi } from "@/hooks/use-api"
 import { qs } from "@/lib/api"
@@ -182,7 +183,8 @@ function ReportsView() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      {/* Two per row only where a half is wide enough for five columns (sidebar included); the 7-column table takes a full row. */}
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
         <ReportTable
           title={t.reports.consumption}
           description={t.reports.consumptionText}
@@ -205,6 +207,7 @@ function ReportsView() {
         <ReportTable
           title={t.reports.employees}
           description={t.reports.topEmployees}
+          className="2xl:order-last 2xl:col-span-2"
           loading={!people.data}
           error={people.error?.message}
           empty={t.reports.noRequests}
@@ -240,6 +243,7 @@ function ReportTable({
   empty,
   onCsv,
   rightAlign = [],
+  className,
 }: {
   title: string
   description?: string
@@ -251,12 +255,13 @@ function ReportTable({
   onCsv: () => void
   /** Columns that are right-aligned even though they hold text (durations). */
   rightAlign?: number[]
+  className?: string
 }) {
   const t = useT()
   // Numbers (and durations) are right-aligned so they line up; text stays left.
   const numeric = head.map((_, j) => rightAlign.includes(j) || (rows.length > 0 && rows.every((r) => typeof r[j] === "number")))
   return (
-    <section className="flex flex-col gap-2 rounded-xl border p-4" aria-label={title}>
+    <section className={cn("flex min-w-0 flex-col gap-2 rounded-xl border p-4", className)} aria-label={title}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-medium">{title}</h2>
@@ -278,7 +283,8 @@ function ReportTable({
             <TableHeader>
               <TableRow>
                 {head.map((h, i) => (
-                  <TableHead key={i} className={numeric[i] ? "text-right" : undefined}>
+                  // Headings may wrap (long Sinhala / Tamil labels); a single long word still sets the column width.
+                  <TableHead key={i} className={cn("whitespace-normal", numeric[i] && "text-right")}>
                     {h || <span className="sr-only">{t.reports.share}</span>}
                   </TableHead>
                 ))}
@@ -288,7 +294,7 @@ function ReportTable({
               {rows.map((r, i) => (
                 <TableRow key={i}>
                   {r.map((cell, j) => (
-                    <TableCell key={j} data-label={j > 0 ? head[j] || undefined : undefined} className={numeric[j] ? "text-right tabular-nums" : j === 0 ? "font-medium" : typeof cell === "object" ? "w-24" : undefined}>
+                    <TableCell key={j} data-label={j > 0 ? head[j] || undefined : undefined} className={numeric[j] ? "text-right tabular-nums" : j === 0 ? "font-medium sm:min-w-28 sm:whitespace-normal" : typeof cell === "object" ? "w-24" : undefined}>
                       {cell}
                     </TableCell>
                   ))}

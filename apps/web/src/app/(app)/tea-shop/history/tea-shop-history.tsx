@@ -246,8 +246,8 @@ function HistoryTable({ variant }: { variant: "day" | "range" }) {
                       </div>
                     </TableCell>
                     <TableCell data-label={t.shop.colHandledBy} className="text-sm">{handledBy(r) ?? "—"}</TableCell>
-                    <TableCell data-label={t.tea.colPlaced} className="text-xs text-muted-foreground tabular-nums">{ranged ? dateTime(r.createdAt) : time(r.createdAt)}</TableCell>
-                    <TableCell data-label={t.shop.colFinished} className="text-xs text-muted-foreground tabular-nums">{ranged ? dateTime(r.completedAt) : time(r.completedAt)}</TableCell>
+                    <TableCell data-label={t.tea.colPlaced} className="text-xs text-muted-foreground tabular-nums sm:min-w-20 sm:whitespace-normal">{ranged ? dateTime(r.createdAt) : time(r.createdAt)}</TableCell>
+                    <TableCell data-label={t.shop.colFinished} className="text-xs text-muted-foreground tabular-nums sm:min-w-20 sm:whitespace-normal">{ranged ? dateTime(r.completedAt) : time(r.completedAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

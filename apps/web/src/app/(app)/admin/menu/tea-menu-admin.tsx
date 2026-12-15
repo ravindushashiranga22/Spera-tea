@@ -76,7 +76,7 @@ function Menu() {
                 <TableHead>{t.menu.colInStock}</TableHead>
                 <TableHead className="text-right">{t.menu.colMax}</TableHead>
                 <TableHead className="text-right">{t.menu.colPosition}</TableHead>
-                <TableHead className="w-20">
+                <TableHead className="w-px text-right">
                   <span className="sr-only">{t.common.actions}</span>
                 </TableHead>
               </TableRow>
@@ -108,7 +108,7 @@ function Menu() {
                   </TableCell>
                   <TableCell data-label={t.menu.colMax} className="text-right tabular-nums">{item.maxQuantityPerRequest}</TableCell>
                   <TableCell data-label={t.menu.colPosition} className="text-right tabular-nums">{item.sortOrder}</TableCell>
-                  <TableCell>
+                  <TableCell className="text-right">
                     <Button variant="ghost" size="sm" onClick={() => setEditing(item)}>
                       {t.common.edit}
                     </Button>

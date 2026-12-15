@@ -96,3 +96,20 @@ Not verified:
    instructions box and the dialog fields stay visible when the keyboard is open.
 4. **Real devices in general.** All measurements come from viewport emulation in one Chromium browser, not
    Safari on iOS.
+
+## Table and button alignment sweep (15 December 2026)
+
+Every signed-in page was checked at 375, 1280 and 1600 px wide, in English, Sinhala and Tamil, with a script that flags
+button groups that wrap onto two lines, button labels that overflow, and tables wider than their box.
+
+- **Employees**: the actions column was fixed at 48 px, so Approve, Reject and ⋯ stacked unevenly. The column now sizes to
+  its buttons, which stay on one line; between phone width and 1536 px Approve and Reject are icon buttons (✓ ✕, with a
+  tooltip and a full screen-reader name). Status and last-sign-in cells and multi-word headings may wrap, so the long
+  Sinhala and Tamil labels don't push the buttons out of view.
+- **Departments, Tea menu, My requests**: the actions column is right-aligned and sized to its button.
+- **Reports**: two tables per row only from 1536 px; the seven-column employee table always takes a full row (last on
+  wide screens). Headings and the name column may wrap.
+- **All requests / Request history**: placed and finished times may wrap onto two lines when space is short.
+- **Audit log (phone)**: long record ids break instead of widening the card.
+- Known and accepted: in Tamil at 1280 px the Reports employee table is 14 px wider than its card and scrolls inside it,
+  because two headings ("நிராகரிக்கப்பட்டவை", "ரத்துசெய்யப்பட்டவை") are single words that cannot wrap.

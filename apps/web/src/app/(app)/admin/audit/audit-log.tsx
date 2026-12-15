@@ -107,10 +107,11 @@ function AuditTable() {
                         {dateTime(e.createdAt)}
                       </TableCell>
                       <TableCell data-label={t.audit.who} className="text-sm">{e.actor?.fullName ?? <span className="text-muted-foreground">{t.audit.system}</span>}</TableCell>
-                      <TableCell data-label={t.audit.action}>
+                      <TableCell data-label={t.audit.action} className="max-sm:whitespace-normal">
                         <div className="text-sm font-medium">{actionLabel(e.action, t)}</div>
                         {e.targetType && (
-                          <div className="text-xs text-muted-foreground">
+                          // Long record ids may break on phones instead of widening the card.
+                          <div className="text-xs text-muted-foreground max-sm:break-all">
                             {e.targetType}
                             {e.targetId ? ` · ${targetLabel(e.targetType, e.targetId, t)}` : ""}
                           </div>

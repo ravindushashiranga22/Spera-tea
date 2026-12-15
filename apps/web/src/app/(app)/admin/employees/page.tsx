@@ -204,12 +204,12 @@ function Employees() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.people.colName}</TableHead>
-                  <TableHead>{t.people.colEmployeeId}</TableHead>
-                  <TableHead>{t.people.colDepartment}</TableHead>
+                  <TableHead className="whitespace-normal">{t.people.colEmployeeId}</TableHead>
+                  <TableHead className="whitespace-normal">{t.people.colDepartment}</TableHead>
                   <TableHead>{t.people.colRoles}</TableHead>
-                  <TableHead>{t.common.status}</TableHead>
-                  <TableHead>{t.people.colLastSignIn}</TableHead>
-                  <TableHead className="w-12 text-right">
+                  <TableHead className="whitespace-normal">{t.common.status}</TableHead>
+                  <TableHead className="whitespace-normal">{t.people.colLastSignIn}</TableHead>
+                  <TableHead className="w-px text-right">
                     <span className="sr-only">{t.common.actions}</span>
                   </TableHead>
                 </TableRow>
@@ -235,9 +235,10 @@ function Employees() {
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell data-label={t.common.status}>
+                      {/* Status and date may wrap: Sinhala and Tamil labels are long, and the row must keep its buttons in view. */}
+                      <TableCell data-label={t.common.status} className="whitespace-normal">
                         {e.status === "PENDING" ? (
-                          <Badge className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" variant="outline">
+                          <Badge className="max-w-40 rounded-md whitespace-normal text-left leading-tight border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" variant="outline">
                             {t.people.waitingApproval}
                           </Badge>
                         ) : (
@@ -245,18 +246,19 @@ function Employees() {
                         )}
                         {e.mustChangePassword && <div className="mt-1 text-xs text-muted-foreground">{t.people.temporaryPassword}</div>}
                       </TableCell>
-                      <TableCell data-label={t.people.colLastSignIn} className="text-xs text-muted-foreground">
+                      <TableCell data-label={t.people.colLastSignIn} className="text-xs text-muted-foreground sm:min-w-24 sm:whitespace-normal">
                         {e.lastLoginAt ? dateTime(e.lastLoginAt) : t.common.never}
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-1">
+                        <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap sm:gap-1.5">
                           {e.status === "PENDING" && (
                             <>
-                              <Button size="sm" onClick={() => setApproving(e)} aria-label={t.people.approveName(e.fullName)}>
-                                <Check aria-hidden /> {t.people.approve}
+                              {/* Labels on phones (card layout) and very wide screens; icons with a tooltip in between, so the row fits. */}
+                              <Button size="sm" onClick={() => setApproving(e)} aria-label={t.people.approveName(e.fullName)} title={t.people.approve}>
+                                <Check aria-hidden /> <span className="sm:max-2xl:sr-only">{t.people.approve}</span>
                               </Button>
-                              <Button size="sm" variant="destructive" onClick={() => reject(e)} aria-label={t.people.rejectName(e.fullName)}>
-                                <X aria-hidden /> {t.people.reject}
+                              <Button size="sm" variant="destructive" onClick={() => reject(e)} aria-label={t.people.rejectName(e.fullName)} title={t.people.reject}>
+                                <X aria-hidden /> <span className="sm:max-2xl:sr-only">{t.people.reject}</span>
                               </Button>
                             </>
                           )}
