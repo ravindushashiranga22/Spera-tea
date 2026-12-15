@@ -1,6 +1,6 @@
 "use client"
 
-import { BellRing, ClipboardList, Info } from "lucide-react"
+import { BellRing, ClipboardList, Coffee, History, Info, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
@@ -39,12 +39,20 @@ export function EmployeeDashboard() {
   const notice = settings.data?.requestCutoffMessage
   const open = useApi<Paginated<TeaRequest>>(canView ? `/tea-requests?status=${OPEN}&pageSize=20` : null)
   const recent = useApi<Paginated<TeaRequest>>(canView ? `/tea-requests?status=${FINISHED}&pageSize=5` : null)
+  // Orders placed since midnight (this device's clock) that are finished: only the count is used.
+  const [todayStart] = useState(() => {
+    const d = new Date()
+    d.setHours(0, 0, 0, 0)
+    return encodeURIComponent(d.toISOString())
+  })
+  const finishedToday = useApi<Paginated<TeaRequest>>(canView ? `/tea-requests?status=${FINISHED}&from=${todayStart}&pageSize=1` : null)
   const [detail, setDetail] = useState<TeaRequest | null>(null)
   const [cancelling, setCancelling] = useState<TeaRequest | null>(null)
 
   const refreshLists = () => {
     open.reload()
     recent.reload()
+    finishedToday.reload()
   }
   // Live: the tea shop's changes to your requests (and your other tabs) refresh these lists.
   useLiveRefresh(refreshLists)
@@ -55,7 +63,7 @@ export function EmployeeDashboard() {
       <PageHeader title={`${greeting(t)}, ${me?.fullName.split(" ")[0] ?? ""}`} description={t.tea.dashboardText} />
 
       {ready.length > 0 && (
-        <div role="status" className="flex items-center gap-3 rounded-xl border border-emerald-400 bg-emerald-50 px-4 py-3 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">
+        <div role="status" className="flex items-center gap-3 rounded-xl border border-emerald-400 bg-emerald-50 px-4 py-3 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-400">
           <BellRing className="size-5 shrink-0" aria-hidden />
           <p className="text-sm">
             <span className="font-medium">{t.tea.teaReady}</span> {ready.map((r) => `#${r.requestNo}`).join(", ")}
@@ -83,7 +91,10 @@ export function EmployeeDashboard() {
           <div className="flex flex-col gap-6">
             <Card>
               <CardHeader>
-                <CardTitle>{t.tea.inProgress}</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  {t.tea.inProgress}
+                  <CountBadge value={open.data?.total} label={t.tea.activeCount} />
+                </CardTitle>
                 <CardDescription>{t.tea.inProgressText}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
@@ -92,10 +103,10 @@ export function EmployeeDashboard() {
                 ) : !open.data ? (
                   <Skeleton className="h-24" />
                 ) : open.data.items.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t.tea.noOpen}</p>
+                  <EmptyHint icon={Coffee} text={t.tea.noOpen} />
                 ) : (
                   open.data.items.map((r) => (
-                    <div key={r.id} className="flex flex-col gap-3 rounded-xl border p-3">
+                    <div key={r.id} className="flex flex-col gap-3 rounded-xl border p-3 dark:border-input dark:bg-secondary">
                       <div className="flex items-start justify-between gap-2">
                         <button type="button" className="min-h-11 text-left sm:min-h-0" onClick={() => setDetail(r)}>
                           <span className="block text-sm font-medium underline-offset-4 hover:underline">#{r.requestNo}</span>
@@ -119,7 +130,10 @@ export function EmployeeDashboard() {
 
             <Card>
               <CardHeader>
-                <CardTitle>{t.tea.recentlyFinished}</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  {t.tea.recentlyFinished}
+                  <CountBadge value={finishedToday.data?.total} label={t.tea.todayCount} />
+                </CardTitle>
                 <CardAction>
                   <Button variant="link" size="sm" asChild>
                     <Link href="/requests">{t.tea.allRequests}</Link>
@@ -132,7 +146,7 @@ export function EmployeeDashboard() {
                 ) : !recent.data ? (
                   <Skeleton className="h-16" />
                 ) : recent.data.items.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t.tea.nothingYet}</p>
+                  <EmptyHint icon={History} text={t.tea.nothingYet} />
                 ) : (
                   <ul className="flex flex-col divide-y">
                     {recent.data.items.map((r) => (
@@ -169,5 +183,24 @@ export function EmployeeDashboard() {
         }}
       />
     </>
+  )
+}
+
+/** Small count next to a section title; hidden until the number is known. */
+function CountBadge({ value, label }: { value: number | undefined; label: (n: number) => string }) {
+  if (value === undefined) return null
+  return (
+    <span className="shrink-0 rounded-full border px-2 py-0.5 text-xs font-normal whitespace-nowrap text-muted-foreground tabular-nums">{label(value)}</span>
+  )
+}
+
+function EmptyHint({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-hidden>
+        <Icon className="size-4" />
+      </span>
+      <p>{text}</p>
+    </div>
   )
 }

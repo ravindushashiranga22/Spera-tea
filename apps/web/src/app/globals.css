@@ -35,6 +35,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-placeholder: var(--placeholder);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -59,11 +61,13 @@
   --popover: #FFFCF7;
   --popover-foreground: #2B1A10;
   --primary: #743D1E; /* chocolate */
+  --primary-hover: #5E3118;
   --primary-foreground: #FFF8EF;
   --secondary: #F3E4CF; /* latte */
   --secondary-foreground: #4A2814;
   --muted: #F3E8DA;
   --muted-foreground: #76563F;
+  --placeholder: #76563F;
   --accent: #FBD9C2; /* citrus */
   --accent-foreground: #5A2C12;
   --destructive: #B83A22; /* strawberry, darkened for text */
@@ -87,37 +91,41 @@
 }
 
 .dark {
-  --background: #1B120C; /* dark roast */
-  --foreground: #F7EBDC;
-  --card: #251810;
-  --card-foreground: #F7EBDC;
-  --popover: #251810;
-  --popover-foreground: #F7EBDC;
-  --primary: #F4A77C; /* vanilla */
-  --primary-foreground: #2A1409;
-  --secondary: #3A271A;
-  --secondary-foreground: #F7EBDC;
-  --muted: #33221A;
-  --muted-foreground: #C9AE95;
-  --accent: #4A2E1C;
-  --accent-foreground: #FCE3CF;
-  --destructive: #F07B61;
-  --border: #3F2C1F;
-  --input: #5A4231;
-  --ring: #D3AD5F; /* ferment */
+  /* True-black dark mode: neutral charcoal surfaces, tea-amber accent. Three surface steps give the
+     hierarchy: canvas #09090B, cards and sidebar #111113, raised items and inputs #18181B. */
+  --background: #09090B; /* canvas */
+  --foreground: #F4F4F5; /* primary text */
+  --card: #111113;
+  --card-foreground: #F4F4F5;
+  --popover: #111113;
+  --popover-foreground: #F4F4F5;
+  --primary: #D97706; /* tea amber; dark text on it (white would fail contrast) */
+  --primary-hover: #B45309;
+  --primary-foreground: #09090B;
+  --secondary: #18181B; /* raised surface */
+  --secondary-foreground: #F4F4F5;
+  --muted: #18181B;
+  --muted-foreground: #A1A1AA; /* secondary text */
+  --placeholder: #71717A; /* muted labels, placeholders */
+  --accent: #232327; /* hover on any surface */
+  --accent-foreground: #F4F4F5;
+  --destructive: #EF4444;
+  --border: #232327;
+  --input: #2E2E34;
+  --ring: #D97706;
   --chart-1: #F4A77C;
   --chart-2: #D3AD5F;
   --chart-3: #E7B7A3;
   --chart-4: #7FB27A;
   --chart-5: #7FA9D6;
-  --sidebar: #160E09;
-  --sidebar-foreground: #F7EBDC;
-  --sidebar-primary: #F4A77C;
-  --sidebar-primary-foreground: #2A1409;
-  --sidebar-accent: #4A2E1C;
-  --sidebar-accent-foreground: #FCE3CF;
-  --sidebar-border: #3F2C1F;
-  --sidebar-ring: #D3AD5F;
+  --sidebar: #111113;
+  --sidebar-foreground: #F4F4F5;
+  --sidebar-primary: #D97706;
+  --sidebar-primary-foreground: #09090B;
+  --sidebar-accent: rgba(217, 119, 6, 0.14); /* active nav tint */
+  --sidebar-accent-foreground: #F59E0B;
+  --sidebar-border: #232327;
+  --sidebar-ring: #D97706;
 }
 
 @layer base {

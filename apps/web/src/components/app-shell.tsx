@@ -1,6 +1,6 @@
 "use client"
 
-import { Coffee, KeyRound, LogOut, Menu } from "lucide-react"
+import { ChevronDown, Coffee, KeyRound, LogOut, Menu } from "lucide-react"
 import Link from "next/link"
 import { useTheme } from "next-themes"
 import { usePathname, useRouter } from "next/navigation"
@@ -59,8 +59,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         href={href}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex items-center rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted",
-          active ? "bg-muted font-medium text-foreground" : "text-muted-foreground",
+          "flex min-h-9 items-center rounded-md px-3 py-1.5 text-sm transition-colors",
+          active
+            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--sidebar-primary)]"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground",
         )}
       >
         {label}
@@ -78,23 +80,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-svh w-full">
-      <aside className="hidden w-60 shrink-0 flex-col gap-6 border-r bg-muted/30 p-4 md:flex">
-        <Link href="/" className="flex items-center gap-2 px-3 font-semibold">
-          <Coffee className="size-5" aria-hidden /> Spera Tea
+      {/* The sidebar stays in place and scrolls on its own, so long admin menus are never cut off. */}
+      <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-sidebar-border bg-sidebar px-3 py-4 md:flex">
+        <Link href="/" className="flex h-9 shrink-0 items-center gap-2 px-3 font-semibold">
+          <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <Coffee className="size-4" aria-hidden />
+          </span>
+          Spera Tea
         </Link>
-        <nav aria-label={t.nav.main} className="flex flex-col gap-1">
+        <nav aria-label={t.nav.main} className="flex flex-col gap-0.5">
           {main.map((i) => link(i.href, t.nav.items[i.href] ?? i.label))}
         </nav>
         {admin.length > 0 && (
-          <nav aria-label={t.nav.administration} className="flex flex-col gap-1">
-            <p className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t.nav.administration}</p>
+          <nav aria-label={t.nav.administration} className="flex flex-col gap-0.5 pb-2">
+            <p className="px-3 pb-1 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">{t.nav.administration}</p>
             {admin.map((i) => link(i.href, t.nav.items[i.href] ?? i.label))}
           </nav>
         )}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between gap-1 border-b px-2 sm:gap-2 sm:px-4">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-1 border-b bg-background/90 px-2 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:gap-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-1 md:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -123,11 +129,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <NotificationBell />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="gap-2 px-2" aria-label={t.nav.accountMenu}>
-                  <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                <Button variant="ghost" className="gap-2 rounded-full px-1.5 sm:pr-2.5 data-[state=open]:bg-accent" aria-label={t.nav.accountMenu}>
+                  <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ring-2 ring-background">
                     {initials}
                   </span>
-                  <span className="hidden text-sm sm:inline">{me?.fullName}</span>
+                  <span className="hidden max-w-40 truncate text-sm sm:inline">{me?.fullName}</span>
+                  <ChevronDown className="hidden text-muted-foreground transition-transform group-data-[state=open]/button:rotate-180 sm:block" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-1rem)]">

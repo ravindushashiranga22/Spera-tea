@@ -1,7 +1,7 @@
 "use client"
 
 import { LIMITS } from "@spera-tea/shared"
-import { Coffee, Loader2, Minus, Plus } from "lucide-react"
+import { Coffee, Loader2, Minus, Plus, Send } from "lucide-react"
 import Image from "next/image"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -74,7 +74,8 @@ export function OrderForm({
   }
 
   return (
-    <Card>
+    // overflow-clip (not hidden) keeps the rounded corners and still lets the summary bar stick.
+    <Card className="overflow-clip">
       <CardHeader>
         <CardTitle>{t.tea.orderTea}</CardTitle>
         <CardDescription>{t.tea.orderText}</CardDescription>
@@ -101,8 +102,8 @@ export function OrderForm({
                 <li
                   key={item.id}
                   className={cn(
-                    "flex min-w-0 items-center justify-between gap-3 rounded-xl border p-3 transition-colors",
-                    q > 0 && "border-primary bg-primary/5",
+                    "flex min-w-0 items-center justify-between gap-3 rounded-xl border p-3 transition-colors dark:border-input dark:bg-secondary",
+                    q > 0 && "border-primary bg-primary/5 dark:border-primary dark:bg-primary/15",
                     blocked && "opacity-60",
                   )}
                 >
@@ -166,13 +167,38 @@ export function OrderForm({
           </FieldDescription>
         </Field>
       </CardContent>
-      <CardFooter className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {totalCups === 0 ? t.tea.nothingSelected : t.tea.cupsSelected(totalCups)}
-        </p>
-        <Button onClick={submit} disabled={busy || chosen.length === 0}>
-          {busy && <Loader2 className="animate-spin" aria-hidden />}
+      {/* Once something is chosen the footer becomes a summary bar that stays in view while scrolling the
+          menu, so it is always clear what will be ordered and where to send it. */}
+      <CardFooter
+        className={cn(
+          "flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between",
+          totalCups > 0 && "sticky bottom-0 z-10 rounded-b-xl border-t border-primary/40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85",
+        )}
+      >
+        <div className="min-w-0" aria-live="polite">
+          {totalCups === 0 ? (
+            <p className="text-sm text-muted-foreground">{t.tea.nothingSelected}</p>
+          ) : (
+            <>
+              <p className="text-sm font-medium">{t.tea.cupsSelected(totalCups)}</p>
+              <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={t.tea.yourOrder}>
+                {chosen.map((i) => (
+                  <li key={i.id} className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs">
+                    {quantities[i.id]} × {localized(i.name, i.nameI18n)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+        <Button size="lg" className="shrink-0" onClick={submit} disabled={busy || chosen.length === 0}>
+          {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
           {t.tea.sendRequest}
+          {totalCups > 0 && (
+            <span className="rounded-full bg-primary-foreground/15 px-1.5 text-xs tabular-nums" aria-hidden>
+              {totalCups}
+            </span>
+          )}
         </Button>
       </CardFooter>
       {problem && (

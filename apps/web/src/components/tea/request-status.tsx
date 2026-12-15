@@ -7,13 +7,13 @@ import type { LocalizedExtras } from "@spera-tea/shared"
 
 
 const STATUS_TONE: Record<RequestStatus, string> = {
-  PENDING: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  ACCEPTED: "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200",
-  PREPARING: "border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200",
-  READY: "border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200",
+  PENDING: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-500",
+  ACCEPTED: "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-400/40 dark:bg-sky-400/10 dark:text-sky-400",
+  PREPARING: "border-orange-300 bg-orange-50 text-orange-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-400",
+  READY: "border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-500",
   DELIVERED: "border-transparent bg-muted text-muted-foreground",
-  REJECTED: "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200",
-  CANCELLED: "border-transparent bg-muted text-muted-foreground line-through decoration-1",
+  REJECTED: "border-red-300 bg-red-50 text-red-900 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-400",
+  CANCELLED: "border-transparent bg-muted text-muted-foreground line-through decoration-1 dark:border-red-500/30 dark:bg-transparent dark:text-red-400",
 }
 
 export function RequestStatusBadge({ status }: { status: RequestStatus }) {
@@ -38,7 +38,7 @@ export function RequestProgress({ status }: { status: RequestStatus }) {
         const done = i < current || status === "DELIVERED"
         const active = i === current && status !== "DELIVERED"
         return (
-          <li key={step} className="flex flex-1 flex-col gap-1" aria-current={active ? "step" : undefined}>
+          <li key={step} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={active ? "step" : undefined}>
             <span
               className={cn(
                 "h-1.5 rounded-full bg-muted",
@@ -46,7 +46,7 @@ export function RequestProgress({ status }: { status: RequestStatus }) {
                 active && "animate-pulse bg-primary/60 motion-reduce:animate-none",
               )}
             />
-            <span className={cn("hidden text-[11px] text-muted-foreground sm:flex sm:items-center sm:gap-0.5", (done || active) && "text-foreground")}>
+            <span className={cn("hidden min-w-0 text-[11px] leading-tight break-words text-muted-foreground sm:flex sm:items-start sm:gap-0.5", (done || active) && "text-foreground")}>
               {done && <Check className="size-3" aria-hidden />}
               {t.status[step]}
             </span>
