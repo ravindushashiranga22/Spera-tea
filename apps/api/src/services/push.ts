@@ -241,12 +241,23 @@ export function sendHabitNudgeInBackground(userId: Id | string, text: { title: s
  * "New request" on a tea maker's phone, so the shop hears about an order while the app is closed. Opens the
  * tea shop board; one notification per request (tag), urgent, and stale after an hour.
  */
-export function sendNewRequestInBackground(userId: Id | string, request: { requestId: Id | string; title: string; body?: string | undefined }): void {
+export function sendNewRequestInBackground(
+  userId: Id | string,
+  request: { requestId: Id | string; title: string; body?: string | undefined },
+  kind: 'new' | 'due' = 'new',
+): void {
   if (!state) return;
+  // "due": a timed order's reminder (docs/scheduled-orders.md); same path, its own icon and tag.
+  const id = String(request.requestId);
   deliverToUser(
     userId,
-    { title: `🔔 ${request.title}`, ...(request.body ? { body: request.body } : {}), url: '/tea-shop', tag: `new-request-${String(request.requestId)}` },
-    { ttl: 60 * 60, urgency: 'high', topic: `n${String(request.requestId)}` },
+    {
+      title: `${kind === 'due' ? '⏰' : '🔔'} ${request.title}`,
+      ...(request.body ? { body: request.body } : {}),
+      url: '/tea-shop',
+      tag: kind === 'due' ? `due-request-${id}` : `new-request-${id}`,
+    },
+    { ttl: 60 * 60, urgency: 'high', topic: `${kind === 'due' ? 'd' : 'n'}${id}` },
   ).catch((err: unknown) => {
     log.error('push delivery crashed', { error: err instanceof Error ? err.message : String(err) });
   });

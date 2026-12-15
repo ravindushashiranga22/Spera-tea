@@ -5,7 +5,7 @@ import { Department, GLOBAL_SETTINGS_ID, HabitNudge, Notification, Setting, TeaI
 import { seedDatabase } from '../src/seed/seed.js';
 import { runHabitNudgeCheck } from '../src/services/habits.js';
 import { type Agent, createUser, makeApp, makeDeps, send, signIn } from './api-helpers.js';
-import { useTestDatabase } from './helpers.js';
+import { futureMonday, plusDays, useTestDatabase } from './helpers.js';
 
 useTestDatabase();
 const deps = makeDeps();
@@ -13,7 +13,7 @@ const app = makeApp(deps);
 
 // Colombo is UTC+05:30 all year. Monday 14 December 2026.
 const at = (day: string, time: string) => new Date(`${day}T${time}:00+05:30`);
-const MONDAY = '2026-12-14';
+const MONDAY = futureMonday();
 const item: Record<string, string> = {};
 let admin: Agent;
 let requestNo = 900_000;
@@ -38,9 +38,9 @@ async function pastOrder(userId: string, when: Date, name = 'Plain Tea', status 
 async function regular(opts: { language?: 'en' | 'si' | 'ta' } = {}) {
   const user = await createUser(deps, { roles: ['Software Engineer'] });
   if (opts.language) await User.updateOne({ _id: user.id }, { $set: { preferredLanguage: opts.language } });
-  await pastOrder(user.id, at('2026-12-09', '07:55'));
-  await pastOrder(user.id, at('2026-12-10', '08:00'));
-  await pastOrder(user.id, at('2026-12-11', '08:05'));
+  await pastOrder(user.id, at(plusDays(MONDAY, -5), '07:55'));
+  await pastOrder(user.id, at(plusDays(MONDAY, -4), '08:00'));
+  await pastOrder(user.id, at(plusDays(MONDAY, -3), '08:05'));
   return { ...user, agent: await signIn(app, user) };
 }
 
@@ -100,7 +100,7 @@ describe('the scheduled check', () => {
 
     const weekend = await regular();
     await Setting.updateOne({ _id: GLOBAL_SETTINGS_ID }, { $set: { officeWeekdaysOnly: false } });
-    expect((await check('2026-12-12', '08:20')).sent).toBe(0); // the habit itself is weekdays-only
+    expect((await check(plusDays(MONDAY, -2), '08:20')).sent).toBe(0); // the habit itself is weekdays-only
     expect(await nudgesOf(weekend.id)).toHaveLength(0);
 
     await Setting.updateOne({ _id: GLOBAL_SETTINGS_ID }, { $set: { officeWeekdaysOnly: true, officeStartHour: 9 } });

@@ -40,7 +40,8 @@ export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
 type RequestNoteStatus = 'ACCEPTED' | 'PREPARING' | 'READY' | 'DELIVERED' | 'REJECTED';
 
 export type NotificationMessageInput =
-  | { kind: 'REQUEST_CREATED'; requestNo: number; requester: string; department: string; items: string }
+  | { kind: 'REQUEST_CREATED'; requestNo: number; requester: string; department: string; items: string; time?: string | undefined }
+  | { kind: 'REQUEST_DUE'; requestNo: number; requester: string; items: string; time: string }
   | { kind: 'REQUEST_STATUS'; status: RequestNoteStatus; requestNo: number; actor: string; items: string; reason?: string | undefined }
   | { kind: 'ACCOUNT_REGISTERED'; fullName: string }
   | { kind: 'HABIT_NUDGE'; item: string; time: string };
@@ -48,6 +49,8 @@ export type NotificationMessageInput =
 const M = {
   en: {
     created: (p: { n: number; who: string; dep: string; items: string }) => ({ title: `New request #${p.n}`, body: `${p.who} (${p.dep}): ${p.items}` }),
+    createdFor: (n: number, time: string) => `New request #${n} for ${time}`,
+    due: (p: { n: number; who: string; items: string; time: string }) => ({ title: `Due at ${p.time}: request #${p.n}`, body: `${p.who}: ${p.items}. Time to prepare it.` }),
     ACCEPTED: (n: number, actor: string, items: string) => ({ title: `Request #${n} accepted`, body: `${actor} accepted your order: ${items}.` }),
     PREPARING: (n: number, items: string) => ({ title: `Request #${n} is being prepared`, body: items }),
     READY: (n: number, items: string) => ({ title: `Your tea is ready (#${n})`, body: `${items} is ready.` }),
@@ -59,6 +62,8 @@ const M = {
   },
   si: {
     created: (p: { n: number; who: string; dep: string; items: string }) => ({ title: `නව ඉල්ලීමක් #${p.n}`, body: `${p.who} (${p.dep}): ${p.items}` }),
+    createdFor: (n: number, time: string) => `${time} සඳහා නව ඉල්ලීමක් #${n}`,
+    due: (p: { n: number; who: string; items: string; time: string }) => ({ title: `${p.time} ට නියමිතයි: ඉල්ලීම #${p.n}`, body: `${p.who}: ${p.items}. දැන් සූදානම් කිරීමට කාලයයි.` }),
     ACCEPTED: (n: number, actor: string, items: string) => ({ title: `ඉල්ලීම #${n} පිළිගත්තා`, body: `${actor} ඔබගේ ඇණවුම පිළිගත්තා: ${items}.` }),
     PREPARING: (n: number, items: string) => ({ title: `ඉල්ලීම #${n} සූදානම් කරමින්`, body: items }),
     READY: (n: number, items: string) => ({ title: `ඔබගේ තේ සූදානම් (#${n})`, body: `${items} සූදානම්.` }),
@@ -70,6 +75,8 @@ const M = {
   },
   ta: {
     created: (p: { n: number; who: string; dep: string; items: string }) => ({ title: `புதிய கோரிக்கை #${p.n}`, body: `${p.who} (${p.dep}): ${p.items}` }),
+    createdFor: (n: number, time: string) => `${time} மணிக்கான புதிய கோரிக்கை #${n}`,
+    due: (p: { n: number; who: string; items: string; time: string }) => ({ title: `${p.time} மணிக்கு உரியது: கோரிக்கை #${p.n}`, body: `${p.who}: ${p.items}. தயாரிக்க வேண்டிய நேரம்.` }),
     ACCEPTED: (n: number, actor: string, items: string) => ({ title: `கோரிக்கை #${n} ஏற்கப்பட்டது`, body: `${actor} உங்கள் ஆர்டரை ஏற்றார்: ${items}.` }),
     PREPARING: (n: number, items: string) => ({ title: `கோரிக்கை #${n} தயாராகிறது`, body: items }),
     READY: (n: number, items: string) => ({ title: `உங்கள் தேநீர் தயார் (#${n})`, body: `${items} தயார்.` }),
@@ -85,8 +92,12 @@ const M = {
 export function notificationMessage(lang: Language, m: NotificationMessageInput): { title: string; body?: string } {
   const t = M[lang] ?? M.en;
   switch (m.kind) {
-    case 'REQUEST_CREATED':
-      return t.created({ n: m.requestNo, who: m.requester, dep: m.department, items: m.items });
+    case 'REQUEST_CREATED': {
+      const created = t.created({ n: m.requestNo, who: m.requester, dep: m.department, items: m.items });
+      return m.time ? { ...created, title: t.createdFor(m.requestNo, m.time) } : created;
+    }
+    case 'REQUEST_DUE':
+      return t.due({ n: m.requestNo, who: m.requester, items: m.items, time: m.time });
     case 'ACCOUNT_REGISTERED':
       return t.registered(m.fullName);
     case 'HABIT_NUDGE':

@@ -9,6 +9,11 @@
 | Performance | `apps/api/test/perf` | `npm run perf -w @spera-tea/api` | A year of data (≈60 000 requests): latency of the hot paths, index use of list queries |
 | Production stack | `deploy/smoke-test.sh` | `bash deploy/smoke-test.sh` (Docker) | The real images behind Caddy: HTTPS redirect, hybrid post-quantum TLS, headers, sign-in, cookie flags, CSRF, rate limit, WebSocket over wss://, real-time delivery, non-root and read-only containers, least-privilege DB account, log hygiene, backup + restore (30 checks; also in CI) |
 
+**Faking the clock in API tests.** Tests that sign in and fake the date (`vi.setSystemTime`) use
+`futureMonday()` from `apps/api/test/helpers.ts`, not a fixed date. MongoDB's TTL sweep runs on the real clock,
+so a session created at a fake date in the past (12-hour idle limit) is deleted partway through the run, and
+the test fails with a 401 only some of the time.
+
 ## End-to-end tests
 
 `npm run e2e` builds everything, then `e2e/stack.mjs` starts a throwaway stack: an in-memory database on port 27217,

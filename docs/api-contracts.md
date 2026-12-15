@@ -91,7 +91,7 @@ Tea items (and the item snapshots on requests) carry optional `nameI18n` / `desc
 ### Tea requests (Phase 3–4)
 | Method | Path | Body / query | Permission / rule |
 |---|---|---|---|
-| POST | `/tea-requests` | `createTeaRequestSchema` | `CREATE_TEA_REQUEST`; items active+available (`409 ITEM_UNAVAILABLE`); quantity ≤ item max (`400`); same order again within 60 s (`409 DUPLICATE_REQUEST`); open-request limit (`409 OPEN_REQUEST_LIMIT`) |
+| POST | `/tea-requests` | `createTeaRequestSchema` (`{items, instructions?, scheduledFor?}`) | `CREATE_TEA_REQUEST`; items active+available (`409 ITEM_UNAVAILABLE`); quantity ≤ item max (`400`); `scheduledFor` (ISO with offset, seconds dropped) must be today in the office time zone, ≥10 min ahead and inside office hours, else `400 VALIDATION_ERROR` with `details[{path:"scheduledFor", message: NOT_TODAY\|TOO_SOON\|OUTSIDE_HOURS}]`; same order for the same time within 60 s (`409 DUPLICATE_REQUEST`); open-request limit, timed orders included (`409 OPEN_REQUEST_LIMIT`) |
 | GET | `/tea-requests` | `teaRequestListQuerySchema` (status[], from, to, departmentId, requestedBy, search, `scope=mine\|all`) | `scope=mine`: `VIEW_OWN_REQUESTS`; `scope=all`: `VIEW_ALL_REQUESTS` |
 | GET | `/tea-requests/:id` | – | owner with `VIEW_OWN_REQUESTS`, or `VIEW_ALL_REQUESTS`; anyone else gets `404` (existence is not revealed) |
 | PATCH | `/tea-requests/:id/status` | `updateTeaRequestStatusSchema` (`{status, reason?, expectedStatus}`) | `MANAGE_TEA_REQUESTS` **and** the step's permission (`ACCEPT_TEA_REQUEST`, `REJECT_TEA_REQUEST` or `UPDATE_REQUEST_STATUS`). Per status machine (`409 INVALID_STATUS_TRANSITION`); `expectedStatus` mismatch or a concurrent change → `409 STALE_STATE`. Accepting sets `assignedTo`; finishing sets `completedAt` |
@@ -120,6 +120,11 @@ deleted.
 Every new request (`REQUEST_CREATED`) is pushed to each tea maker's devices (everyone the in-app "new request"
 notification goes to): payload `{title:"🔔 …", body, url:"/tea-shop", tag:"new-request-<id>"}`, TTL 1 hour, urgency high.
 The person who ordered gets no push for their own request.
+
+Every request DTO carries `scheduledFor` (ISO string, or `null` for as soon as possible), and so does the
+`tea-request:*` Socket.IO event. Fifteen minutes before a timed order's time, the tea makers get a `REQUEST_DUE`
+notification ("Due at 09:00: request #1042") in the app and as a push (`⏰`, `tag:"due-request-<id>"`, opens
+`/tea-shop`). See [scheduled-orders.md](scheduled-orders.md).
 
 ### Habit suggestions ("your usual drink?")
 All need `CREATE_TEA_REQUEST` and touch only the caller's own data ([how it works](habit-nudges.md)).

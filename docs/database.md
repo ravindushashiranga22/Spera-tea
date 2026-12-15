@@ -66,6 +66,8 @@ Index: `{isActive:1, isAvailable:1, sortOrder:1}`.
 | `requester` | `{fullName, employeeId, departmentId, departmentName}` | snapshot at creation; keeps history and reports correct after renames |
 | `items` | `[{teaItemId, name, quantity}]` | 1–5 lines, `quantity` int 1–20, no duplicate `teaItemId` |
 | `instructions` | string | ≤300, trimmed |
+| `scheduledFor` | Date \| null | preferred delivery time; `null` = as soon as possible. Today, office hours, ≥10 min ahead ([scheduled-orders.md](scheduled-orders.md)) |
+| `dueReminderSentAt` | Date \| null | when the tea shop's "due soon" reminder went out (set at once if ordered inside the 15-minute window) |
 | `status` | enum (below) | default `PENDING` |
 | `assignedTo` | ObjectId → users | set on `ACCEPTED` |
 | `reason` | string | ≤300; required for `REJECTED`; optional for `CANCELLED` |
@@ -74,7 +76,9 @@ Index: `{isActive:1, isAvailable:1, sortOrder:1}`.
 
 Indexes: `{requestNo:1}` unique · `{requestedBy:1, createdAt:-1}` (my history) ·
 `{status:1, createdAt:1}` (tea queue, oldest first) · `{assignedTo:1, status:1}` ·
-`{"requester.departmentId":1, createdAt:-1}` (admin filter) · `{createdAt:-1}` (reports, ranges).
+`{"requester.departmentId":1, createdAt:-1}` (admin filter) · `{createdAt:-1}` (reports, ranges) ·
+`due_reminders`: `{scheduledFor:1}`, partial on `{scheduledFor:{$type:"date"}, dueReminderSentAt:null}` (the reminder
+check reads only timed orders still waiting for their reminder).
 
 Optimistic concurrency: Mongoose `optimisticConcurrency: true` (`__v`). Status transitions are additionally
 written as `findOneAndUpdate({_id, status: from}, …)` so two tea makers cannot both accept the same request.

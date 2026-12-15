@@ -9,6 +9,7 @@ import { HabitNudges, HabitPreferences } from "@/components/tea/habit-nudge"
 import { OrderForm } from "@/components/tea/order-form"
 import { CancelRequestDialog, RequestDetailDialog } from "@/components/tea/request-dialogs"
 import { RequestProgress, RequestStatusBadge, useItemsSummary } from "@/components/tea/request-status"
+import { ScheduleBadge } from "@/components/tea/schedule"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -112,7 +113,10 @@ export function EmployeeDashboard() {
                           <span className="block text-sm font-medium underline-offset-4 hover:underline">#{r.requestNo}</span>
                           <span className="block text-sm text-muted-foreground">{itemsSummary(r.items)}</span>
                         </button>
-                        <RequestStatusBadge status={r.status} />
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <RequestStatusBadge status={r.status} />
+                          <ScheduleBadge request={r} />
+                        </div>
                       </div>
                       <RequestProgress status={r.status} />
                       {r.canCancel && (
@@ -155,7 +159,10 @@ export function EmployeeDashboard() {
                           <span className="min-w-0 truncate">
                             #{r.requestNo} · {itemsSummary(r.items)}
                           </span>
-                          <RequestStatusBadge status={r.status} />
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            {r.scheduledFor && <ScheduleBadge request={r} />}
+                            <RequestStatusBadge status={r.status} />
+                          </span>
                         </button>
                       </li>
                     ))}

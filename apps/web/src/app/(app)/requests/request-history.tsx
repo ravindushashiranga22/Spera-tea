@@ -7,6 +7,7 @@ import { PermissionGate } from "@/components/permission-gate"
 import { EmptyState, ErrorState, PageHeader, TableSkeleton } from "@/components/states"
 import { CancelRequestDialog, RequestDetailDialog } from "@/components/tea/request-dialogs"
 import { RequestStatusBadge, useItemsSummary } from "@/components/tea/request-status"
+import { ScheduleBadge } from "@/components/tea/schedule"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -122,7 +123,10 @@ function History_() {
                     </TableCell>
                     <TableCell data-label={t.tea.colItems} className="sm:max-w-64 sm:truncate">{itemsSummary(r.items)}</TableCell>
                     <TableCell data-label={t.common.status}>
-                      <RequestStatusBadge status={r.status} />
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
+                        <RequestStatusBadge status={r.status} />
+                        <ScheduleBadge request={r} />
+                      </div>
                     </TableCell>
                     <TableCell data-label={t.tea.colPlaced} className="text-xs text-muted-foreground">
                       {dateTime(r.createdAt)}

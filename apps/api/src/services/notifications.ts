@@ -80,6 +80,8 @@ export function publishNotifications(saved: NotificationLike[]): void {
       sendOrderStatusNotificationInBackground(n.recipientId, { requestId: n.requestId, status: n.status, title: n.title, body: n.body ?? undefined });
     } else if (n.type === 'REQUEST_CREATED' && n.requestId) {
       sendNewRequestInBackground(n.recipientId, { requestId: n.requestId, title: n.title, body: n.body ?? undefined });
+    } else if (n.type === 'REQUEST_DUE' && n.requestId) {
+      sendNewRequestInBackground(n.recipientId, { requestId: n.requestId, title: n.title, body: n.body ?? undefined }, 'due');
     } else if (n.type === 'HABIT_NUDGE') {
       sendHabitNudgeInBackground(n.recipientId, { title: n.title, body: n.body ?? undefined });
     }

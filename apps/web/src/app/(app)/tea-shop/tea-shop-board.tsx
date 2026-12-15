@@ -1,7 +1,8 @@
 "use client"
 
 import { PushSettings } from "@/components/push-settings"
-import { Coffee, Inbox, Search } from "lucide-react"
+import { scheduleState } from "@spera-tea/shared"
+import { Clock, Coffee, Inbox, Search } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { PermissionGate } from "@/components/permission-gate"
@@ -34,6 +35,9 @@ function startOfDay(now: number) {
   d.setHours(0, 0, 0, 0)
   return d.toISOString()
 }
+
+/** When an order should be made: its delivery time, or when it was placed for ASAP orders. */
+const dueKey = (r: TeaRequest) => new Date(r.scheduledFor ?? r.createdAt).getTime()
 
 function Board() {
   const now = useNow()
@@ -130,9 +134,30 @@ function Board() {
                 {c.empty}
               </p>
             ) : (
-              c.data.data.items.map((r) => (
-                <QueueCard key={r.id} request={r} now={now} onChanged={refresh} onReject={setRejecting} onOpen={setDetail} />
-              ))
+              (() => {
+                // Timed orders take their place by due time; ones not due yet wait under "Later today".
+                const sorted = [...c.data.data.items].sort((a, b) => dueKey(a) - dueKey(b))
+                const later = c.id === "incoming" ? sorted.filter((r) => r.scheduledFor && scheduleState(r.scheduledFor, new Date(now)) === "UPCOMING") : []
+                const card = (r: TeaRequest) => (
+                  <QueueCard key={r.id} request={r} now={now} onChanged={refresh} onReject={setRejecting} onOpen={setDetail} />
+                )
+                return (
+                  <>
+                    {sorted.filter((r) => !later.includes(r)).map(card)}
+                    {later.length > 0 && (
+                      <div className="flex flex-col gap-3 border-t border-dashed pt-3" role="group" aria-label={t.tea.laterToday}>
+                        <div className="flex items-center gap-2 px-1">
+                          <Clock className="size-4 text-muted-foreground" aria-hidden />
+                          <h3 className="text-sm font-medium">{t.tea.laterToday}</h3>
+                          <span className="text-xs text-muted-foreground tabular-nums">{later.length}</span>
+                        </div>
+                        <p className="px-1 text-xs text-muted-foreground">{t.tea.laterTodayText}</p>
+                        {later.map(card)}
+                      </div>
+                    )}
+                  </>
+                )
+              })()
             )}
           </section>
         ))}

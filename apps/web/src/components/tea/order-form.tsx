@@ -1,11 +1,12 @@
 "use client"
 
-import { LIMITS } from "@spera-tea/shared"
-import { Coffee, Loader2, Minus, Plus, Send } from "lucide-react"
+import { LIMITS, scheduleProblem } from "@spera-tea/shared"
+import { Clock, Coffee, Loader2, Minus, Plus, Send, Zap } from "lucide-react"
 import Image from "next/image"
 import { useState } from "react"
 import { toast } from "sonner"
 import { EmptyState, ErrorState } from "@/components/states"
+import { WhenPicker, officeTimeToday, scheduleProblemText, useOfficeHours } from "@/components/tea/schedule"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -38,6 +39,10 @@ export function OrderForm({
   const [instructions, setInstructions] = useState("")
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // null = as soon as possible; otherwise "HH:MM" today in the office's time zone ("" until chosen).
+  const [when, setWhen] = useState<string | null>(null)
+  const [checkWhen, setCheckWhen] = useState(false)
+  const office = useOfficeHours()
 
   const chosen = (menu ?? []).filter((i) => i.isAvailable && (quantities[i.id] ?? 0) > 0)
   const totalCups = chosen.reduce((n, i) => n + (quantities[i.id] ?? 0), 0)
@@ -48,8 +53,20 @@ export function OrderForm({
     setQuantities((prev) => ({ ...prev, [item.id]: Math.max(0, Math.min(item.maxQuantityPerRequest, q)) }))
   }
 
+  const scheduledAt = when ? officeTimeToday(when, office, new Date()) : null
+  const whenIssue = (): string | null => {
+    if (when === null) return null
+    if (!scheduledAt) return t.tea.chooseTimeFirst
+    const issue = scheduleProblem(scheduledAt, new Date(), office)
+    return issue ? scheduleProblemText(t, issue, office) : null
+  }
+  // An empty time only becomes an error once the person tries to send.
+  const whenProblem = when === "" && !checkWhen ? null : whenIssue()
+
   const submit = async () => {
     if (chosen.length === 0) return
+    setCheckWhen(true)
+    if (whenIssue()) return
     setBusy(true)
     setProblem(null)
     try {
@@ -58,11 +75,14 @@ export function OrderForm({
         body: {
           items: chosen.map((i) => ({ teaItemId: i.id, quantity: quantities[i.id] })),
           instructions: instructions.trim() || undefined,
+          scheduledFor: scheduledAt ? scheduledAt.toISOString() : undefined,
         },
       })
       toast.success(t.tea.requestSent(created.requestNo))
       setQuantities({})
       setInstructions("")
+      setWhen(null)
+      setCheckWhen(false)
       onPlaced(created)
     } catch (err) {
       // Business-rule refusals are shown inline next to the button, where the user is looking.
@@ -152,6 +172,15 @@ export function OrderForm({
             })}
           </ul>
         )}
+        <WhenPicker
+          value={when}
+          onChange={(v) => {
+            setProblem(null)
+            setWhen(v)
+          }}
+          problem={whenProblem}
+          disabled={busy}
+        />
         <Field>
           <FieldLabel htmlFor="instructions">{t.tea.instructions}</FieldLabel>
           <Textarea
@@ -187,6 +216,10 @@ export function OrderForm({
                     {quantities[i.id]} × {localized(i.name, i.nameI18n)}
                   </li>
                 ))}
+                <li className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-muted-foreground tabular-nums">
+                  {when !== null ? <Clock className="size-3" aria-hidden /> : <Zap className="size-3" aria-hidden />}
+                  {when ? t.tea.forTime(when) : when === "" ? t.tea.atTime : t.tea.asap}
+                </li>
               </ul>
             </>
           )}

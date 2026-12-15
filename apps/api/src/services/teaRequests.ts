@@ -12,6 +12,11 @@ import {
   type LocalizedExtras,
   type NotificationMessageInput,
   getLocalizedText,
+  formatOfficeTime,
+  scheduleProblem,
+  SCHEDULE_RULES,
+  type OfficeHours,
+  type ScheduleProblem,
 } from '@spera-tea/shared';
 import { randomUUID } from 'node:crypto';
 import type { Types } from 'mongoose';
@@ -21,6 +26,7 @@ import { Counter, Department, GLOBAL_SETTINGS_ID, Setting, TeaItem, TeaRequest, 
 import { TEA_REQUEST_COUNTER } from '../seed/data.js';
 import { realtime } from '../realtime/hub.js';
 import type { AuthContext } from './authContext.js';
+import { getSettings } from './settings.js';
 import { createNotifications, publishNotifications, queueOperatorIds } from './notifications.js';
 import { inTransaction } from './rbac.js';
 
@@ -49,6 +55,7 @@ interface TeaRequestLike {
   reason?: string | null;
   statusHistory: StatusChange[];
   completedAt?: Date | null;
+  scheduledFor?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -93,6 +100,7 @@ export async function toTeaRequestDtos(viewer: AuthContext, docs: TeaRequestLike
       viewer.permissions.has('CANCEL_OWN_REQUEST') &&
       findTransition(d.status, 'CANCELLED')?.actor === 'requester',
     completedAt: d.completedAt ?? undefined,
+    scheduledFor: d.scheduledFor ?? null,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
   }));
@@ -112,6 +120,7 @@ const requestEvent = (d: TeaRequestLike): TeaRequestEvent => ({
   requestNo: d.requestNo,
   status: d.status,
   version: d.statusHistory.length,
+  scheduledFor: d.scheduledFor ? d.scheduledFor.toISOString() : null,
 });
 
 /** After commit: tell the tea queue and the requester (their other tabs) that the request changed. */
@@ -132,6 +141,14 @@ function statusMessage(d: TeaRequestLike, actorName: string): ((lang: Language) 
 
 // ------------------------------------------------------------------------------------------- create
 
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+/** API messages are English; the web app checks the same rule first and shows it in the user's language. */
+const SCHEDULE_PROBLEM_TEXT: Record<ScheduleProblem, (o: OfficeHours) => string> = {
+  NOT_TODAY: () => 'Choose a time later today.',
+  TOO_SOON: () => `Choose a time at least ${SCHEDULE_RULES.minLeadMinutes} minutes from now, or order as soon as possible.`,
+  OUTSIDE_HOURS: (o) => `Choose a time between ${hh(o.startHour)} and ${hh(o.endHour)}.`,
+};
+
 const sameItems = (a: { teaItemId: Id; quantity: number }[], b: { teaItemId: string; quantity: number }[]) => {
   if (a.length !== b.length) return false;
   const key = (id: string, q: number) => `${id.toLowerCase()}:${q}`;
@@ -146,6 +163,15 @@ const sameItems = (a: { teaItemId: Id; quantity: number }[], b: { teaItemId: str
  */
 export async function createTeaRequest(actor: AuthContext, input: CreateTeaRequestInput) {
   const userId = actor.user._id;
+  // A preferred time must be later today, in office hours (office time zone from settings).
+  const settings = await getSettings();
+  const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : null;
+  if (scheduledFor) {
+    scheduledFor.setSeconds(0, 0);
+    const office = { timeZone: settings.officeTimeZone, startHour: settings.officeStartHour, endHour: settings.officeEndHour };
+    const problem = scheduleProblem(scheduledFor, new Date(), office);
+    if (problem) throw badRequest(SCHEDULE_PROBLEM_TEXT[problem](office), [{ path: 'scheduledFor', message: problem }]);
+  }
   const doc = await inTransaction(async () => {
     await Counter.updateOne({ _id: `request-guard:${String(userId)}` }, { $inc: { seq: 1 } }, { upsert: true });
 
@@ -173,14 +199,17 @@ export async function createTeaRequest(actor: AuthContext, input: CreateTeaReque
     if (tooMany.length > 0) throw badRequest(tooMany.map((d) => d.message).join(' '), tooMany);
 
     // 2. Accidental duplicate (double submit) of the same order within a short window.
+    // The same drinks for a different time are a separate order, not a duplicate.
     const recent = await TeaRequest.find({
       requestedBy: userId,
       status: 'PENDING',
       createdAt: { $gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
     })
-      .select('requestNo items')
-      .lean<{ requestNo: number; items: { teaItemId: Id; quantity: number }[] }[]>();
-    const duplicate = recent.find((r) => sameItems(r.items, input.items));
+      .select('requestNo items scheduledFor')
+      .lean<{ requestNo: number; items: { teaItemId: Id; quantity: number }[]; scheduledFor?: Date | null }[]>();
+    const duplicate = recent.find(
+      (r) => sameItems(r.items, input.items) && (r.scheduledFor?.getTime() ?? null) === (scheduledFor?.getTime() ?? null),
+    );
     if (duplicate) {
       throw new AppError(
         409,
@@ -190,8 +219,8 @@ export async function createTeaRequest(actor: AuthContext, input: CreateTeaReque
     }
 
     // 3. Open-request limit from system settings.
-    const settings = await Setting.findById(GLOBAL_SETTINGS_ID).select('maxOpenRequestsPerUser').lean();
-    const limit = settings?.maxOpenRequestsPerUser ?? DEFAULT_SETTINGS.maxOpenRequestsPerUser;
+    const limits = await Setting.findById(GLOBAL_SETTINGS_ID).select('maxOpenRequestsPerUser').lean();
+    const limit = limits?.maxOpenRequestsPerUser ?? DEFAULT_SETTINGS.maxOpenRequestsPerUser;
     const open = await TeaRequest.countDocuments({ requestedBy: userId, status: { $in: OPEN_STATUSES } });
     if (open >= limit) {
       throw new AppError(
@@ -222,6 +251,10 @@ export async function createTeaRequest(actor: AuthContext, input: CreateTeaReque
           quantity: line.quantity,
         })),
         instructions: input.instructions,
+        scheduledFor,
+        // Already inside the reminder window: the "new request for HH:MM" alert is the reminder.
+        dueReminderSentAt:
+          scheduledFor && scheduledFor.getTime() - now.getTime() <= SCHEDULE_RULES.reminderMinutes * 60_000 ? now : null,
         status: 'PENDING',
         statusHistory: [{ from: null, to: 'PENDING', by: userId, at: now }],
       },
@@ -242,6 +275,7 @@ export async function createTeaRequest(actor: AuthContext, input: CreateTeaReque
           requester: saved.requester.fullName,
           department: saved.requester.departmentName,
           items: itemsText(saved.items, lang),
+          time: saved.scheduledFor ? formatOfficeTime(saved.scheduledFor, settings.officeTimeZone) : undefined,
         }),
       })),
     );

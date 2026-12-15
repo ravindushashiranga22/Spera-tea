@@ -13,6 +13,7 @@ import { api } from "@/lib/api"
 import { handleFormError } from "@/lib/form-errors"
 import type { TeaRequest } from "@/lib/types"
 import { RequestProgress, RequestStatusBadge } from "./request-status"
+import { ScheduleBadge } from "./schedule"
 import { useDates } from "@/i18n/format"
 import { useI18n, useT } from "@/i18n/provider"
 
@@ -27,8 +28,9 @@ export function RequestDetailDialog({ request, onClose }: { request: TeaRequest 
         {request && (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
+              <DialogTitle className="flex flex-wrap items-center gap-2">
                 {t.tea.requestNo(request.requestNo)} <RequestStatusBadge status={request.status} />
+                <ScheduleBadge request={request} />
               </DialogTitle>
               <DialogDescription>{t.tea.placedAt(time(request.createdAt))}</DialogDescription>
             </DialogHeader>

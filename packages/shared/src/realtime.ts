@@ -27,6 +27,8 @@ export interface TeaRequestEvent extends RealtimeEnvelope {
   status: RequestStatus;
   /** Number of status changes so far; a higher value is newer (drop out-of-order events). */
   version: number;
+  /** Preferred delivery time (ISO), or null for "as soon as possible". */
+  scheduledFor?: string | null;
 }
 
 export interface NotificationEvent extends RealtimeEnvelope {
@@ -69,7 +71,8 @@ export function isTeaRequestEvent(v: unknown): v is TeaRequestEvent {
     isId(v.requestId) &&
     Number.isInteger(v.requestNo) &&
     isStatus(v.status) &&
-    Number.isInteger(v.version)
+    Number.isInteger(v.version) &&
+    (v.scheduledFor === undefined || v.scheduledFor === null || (typeof v.scheduledFor === 'string' && !Number.isNaN(Date.parse(v.scheduledFor))))
   );
 }
 

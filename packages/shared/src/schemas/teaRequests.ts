@@ -21,6 +21,11 @@ export const createTeaRequestSchema = z.strictObject({
       'Each item may appear only once; change its quantity instead',
     ),
   instructions: optionalText(LIMITS.instructionsMax),
+  /**
+   * Preferred delivery time (ISO 8601). Left out = as soon as possible. The server checks it is later today
+   * in the office's time zone and inside office hours (see `scheduleProblem`).
+   */
+  scheduledFor: z.iso.datetime({ offset: true }).optional(),
 });
 export type CreateTeaRequestInput = z.infer<typeof createTeaRequestSchema>;
 

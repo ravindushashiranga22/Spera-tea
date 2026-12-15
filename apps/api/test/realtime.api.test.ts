@@ -125,7 +125,9 @@ describe('live request events', () => {
     await settle();
 
     const ev = makerGot.find((g) => g.event === REALTIME_EVENTS.requestCreated)!.payload as TeaRequestEvent;
-    expect(Object.keys(ev).sort()).toEqual(['at', 'eventId', 'requestId', 'requestNo', 'status', 'version']);
+    // scheduledFor is the delivery time (ISO or null), not personal data.
+    expect(Object.keys(ev).sort()).toEqual(['at', 'eventId', 'requestId', 'requestNo', 'scheduledFor', 'status', 'version']);
+    expect(ev.scheduledFor).toBeNull();
     expect(ev).toMatchObject({ requestId: created.body.id, status: 'PENDING', version: 1 });
     const note = makerGot.find((g) => g.event === REALTIME_EVENTS.notificationCreated)!.payload as NotificationEvent;
     expect(note.notification).toMatchObject({ type: 'REQUEST_CREATED', requestId: created.body.id, readAt: null });

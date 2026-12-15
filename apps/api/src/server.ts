@@ -5,6 +5,7 @@ import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { createDeps } from './deps.js';
 import { consoleLogger, createLogger } from './lib/logger.js';
 import { attachRealtime } from './realtime/socket.js';
+import { startDueReminderScheduler } from './services/dueReminders.js';
 import { startHabitScheduler } from './services/habitScheduler.js';
 import { configurePush, webPushTransport } from './services/push.js';
 
@@ -36,6 +37,7 @@ const server = createServer(createApp(deps));
 const realtime = attachRealtime(server, deps);
 server.listen(env.PORT, () => logger.info('api listening', { port: env.PORT }));
 const stopHabitScheduler = startHabitScheduler(logger);
+const stopDueReminders = startDueReminderScheduler(logger);
 
 let shuttingDown = false;
 async function shutdown(signal: string) {
@@ -43,6 +45,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   logger.info('shutting down', { signal });
   stopHabitScheduler();
+  stopDueReminders();
   await realtime.close(); // also closes the HTTP server
   await disconnectDatabase();
   process.exit(0);

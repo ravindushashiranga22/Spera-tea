@@ -81,6 +81,8 @@ export interface TeaRequest {
   statusHistory: { from: RequestStatus | null; to: RequestStatus; at: string; by: { id: string; fullName: string }; reason?: string }[]
   canCancel: boolean
   completedAt?: string
+  /** Preferred delivery time (ISO); null = as soon as possible. */
+  scheduledFor: string | null
   createdAt: string
   updatedAt: string
 }

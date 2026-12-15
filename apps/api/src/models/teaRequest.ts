@@ -69,6 +69,10 @@ const teaRequestSchema = new Schema(
       },
     },
     completedAt: { type: Date },
+    /** Preferred delivery time; missing/null = as soon as possible (docs/scheduled-orders.md). */
+    scheduledFor: { type: Date, default: null },
+    /** When the tea shop was reminded that this timed order is due (at most once). */
+    dueReminderSentAt: { type: Date, default: null },
   },
   {
     collection: 'teaRequests',
@@ -91,6 +95,11 @@ teaRequestSchema.index({ status: 1, createdAt: 1 });
 teaRequestSchema.index({ assignedTo: 1, status: 1 });
 teaRequestSchema.index({ 'requester.departmentId': 1, createdAt: -1 });
 teaRequestSchema.index({ createdAt: -1 });
+// The reminder check: unfinished timed orders not yet reminded, by time.
+teaRequestSchema.index(
+  { scheduledFor: 1 },
+  { name: 'due_reminders', partialFilterExpression: { scheduledFor: { $type: 'date' }, dueReminderSentAt: null } },
+);
 
 export type TeaRequestDoc = InferSchemaType<typeof teaRequestSchema>;
 export const TeaRequest = model('TeaRequest', teaRequestSchema);

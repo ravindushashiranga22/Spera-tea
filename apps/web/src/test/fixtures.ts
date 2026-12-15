@@ -14,6 +14,7 @@ export function teaRequest(overrides: Partial<TeaRequest> = {}): TeaRequest {
     requester: { id: id(2), fullName: "Nimal Perera", employeeId: "SE-101", department: { id: id(3), name: "Engineering" } },
     statusHistory: [{ from: null, to: "PENDING", at: now, by: { id: id(2), fullName: "Nimal Perera" } }],
     canCancel: false,
+    scheduledFor: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,

@@ -1,6 +1,6 @@
 "use client"
 
-import { LIMITS } from "@spera-tea/shared"
+import { LIMITS, scheduleState } from "@spera-tea/shared"
 import { Loader2, MessageSquareText, BellRing, Check, Flame, type LucideIcon, PackageCheck, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -13,6 +13,7 @@ import { api } from "@/lib/api"
 import type { RequestStatus, TeaRequest } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { RequestStatusBadge } from "./request-status"
+import { ScheduleBadge } from "./schedule"
 import { type Dictionary, dictionaries } from "@/i18n/dictionaries"
 import { useI18n, useT } from "@/i18n/provider"
 import { activeDictionary, apiErrorMessage } from "@/i18n/translate"
@@ -69,7 +70,9 @@ export function QueueCard({
   const { t, localized, locale } = useI18n()
   const [busy, setBusy] = useState(false)
   const next = NEXT[r.status]
-  const waitingLong = r.status === "PENDING" && now - new Date(r.createdAt).getTime() > 10 * 60_000
+  // An ASAP order waiting over 10 minutes is flagged; a timed one is flagged as its time comes instead.
+  const waitingLong = !r.scheduledFor && r.status === "PENDING" && now - new Date(r.createdAt).getTime() > 10 * 60_000
+  const due = r.scheduledFor && r.status !== "READY" ? scheduleState(r.scheduledFor, new Date(now)) : null
 
   const advance = async () => {
     if (!next) return
@@ -88,7 +91,14 @@ export function QueueCard({
   return (
     <article
       aria-labelledby={`req-${r.id}`}
-      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs", waitingLong && "border-amber-400")}
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs",
+        waitingLong && "border-amber-400",
+        due === "DUE_SOON" && "border-amber-400 ring-1 ring-amber-400/40",
+        due === "DUE_NOW" && "border-orange-500 ring-2 ring-orange-500/40",
+        due === "LATE" && "border-red-500 ring-2 ring-red-500/40",
+      )}
+      data-due={due ?? undefined}
     >
       <header className="flex items-start justify-between gap-2">
         <button type="button" className="min-h-11 min-w-0 text-left sm:min-h-0" onClick={() => onOpen(r)}>
@@ -99,7 +109,10 @@ export function QueueCard({
             {r.requester.department.name} · {r.requester.employeeId}
           </p>
         </button>
-        <RequestStatusBadge status={r.status} />
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <RequestStatusBadge status={r.status} />
+          <ScheduleBadge request={r} audience="shop" now={new Date(now)} />
+        </div>
       </header>
 
       <ul className="flex flex-col gap-0.5 text-sm">

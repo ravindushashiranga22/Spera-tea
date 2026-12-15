@@ -8,6 +8,7 @@ import { PermissionGate } from "@/components/permission-gate"
 import { EmptyState, ErrorState, PageHeader, TableSkeleton } from "@/components/states"
 import { RequestDetailDialog } from "@/components/tea/request-dialogs"
 import { RequestStatusBadge, handledBy, useItemsSummary } from "@/components/tea/request-status"
+import { ScheduleBadge } from "@/components/tea/schedule"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -239,7 +240,10 @@ function HistoryTable({ variant }: { variant: "day" | "range" }) {
                     </TableCell>
                     <TableCell data-label={t.tea.colItems} className="sm:max-w-56 sm:truncate">{itemsSummary(r.items)}</TableCell>
                     <TableCell data-label={t.common.status}>
-                      <RequestStatusBadge status={r.status} />
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
+                        <RequestStatusBadge status={r.status} />
+                        <ScheduleBadge request={r} audience="shop" />
+                      </div>
                     </TableCell>
                     <TableCell data-label={t.shop.colHandledBy} className="text-sm">{handledBy(r) ?? "—"}</TableCell>
                     <TableCell data-label={t.tea.colPlaced} className="text-xs text-muted-foreground tabular-nums">{ranged ? dateTime(r.createdAt) : time(r.createdAt)}</TableCell>
