@@ -21,6 +21,7 @@ const en = {
   push: {
     title: "Phone notifications",
     description: "Get an alert on this phone when your tea is accepted, being made, ready or delivered, even when the app is closed.",
+    shopDescription: "Get an alert on this phone as soon as someone sends a new request, even when the app is closed.",
     enable: "Enable phone push notifications",
     switchLabel: "Phone notifications on this device",
     on: "On for this device",
@@ -59,6 +60,7 @@ const si: NotifyMessages = {
   push: {
     title: "දුරකථන දැනුම්දීම්",
     description: "ඔබගේ තේ පිළිගත් විට, සාදන විට, සූදානම් වූ විට හෝ ලබා දුන් විට, යෙදුම වසා තිබුණත් මෙම දුරකථනයට දැනුම්දීමක් ලැබේ.",
+    shopDescription: "යමෙක් නව ඉල්ලීමක් යැවූ වහාම, යෙදුම වසා තිබුණත් මෙම දුරකථනයට දැනුම්දීමක් ලැබේ.",
     enable: "දුරකථන දැනුම්දීම් සක්‍රීය කරන්න",
     switchLabel: "මෙම උපාංගයේ දුරකථන දැනුම්දීම්",
     on: "මෙම උපාංගයේ සක්‍රීයයි",
@@ -95,6 +97,7 @@ const ta: NotifyMessages = {
   push: {
     title: "தொலைபேசி அறிவிப்புகள்",
     description: "உங்கள் தேநீர் ஏற்கப்படும்போது, தயாரிக்கப்படும்போது, தயாரானதும் அல்லது வழங்கப்பட்டதும், செயலி மூடியிருந்தாலும் இந்தத் தொலைபேசிக்கு அறிவிப்பு வரும்.",
+    shopDescription: "யாராவது புதிய கோரிக்கையை அனுப்பியவுடன், செயலி மூடியிருந்தாலும் இந்தத் தொலைபேசிக்கு அறிவிப்பு வரும்.",
     enable: "தொலைபேசி அறிவிப்புகளை இயக்கு",
     switchLabel: "இந்தச் சாதனத்தில் தொலைபேசி அறிவிப்புகள்",
     on: "இந்தச் சாதனத்தில் இயக்கத்தில்",

@@ -1,5 +1,6 @@
 "use client"
 
+import { PushSettings } from "@/components/push-settings"
 import { Coffee, Inbox, Search } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -163,6 +164,8 @@ function Board() {
           </ul>
         )}
       </section>
+
+      <PushSettings description={t.push.shopDescription} />
 
       <RejectDialog
         request={rejecting}

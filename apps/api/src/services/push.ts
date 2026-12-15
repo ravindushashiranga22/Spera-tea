@@ -237,6 +237,21 @@ export function sendHabitNudgeInBackground(userId: Id | string, text: { title: s
   });
 }
 
+/**
+ * "New request" on a tea maker's phone, so the shop hears about an order while the app is closed. Opens the
+ * tea shop board; one notification per request (tag), urgent, and stale after an hour.
+ */
+export function sendNewRequestInBackground(userId: Id | string, request: { requestId: Id | string; title: string; body?: string | undefined }): void {
+  if (!state) return;
+  deliverToUser(
+    userId,
+    { title: `🔔 ${request.title}`, ...(request.body ? { body: request.body } : {}), url: '/tea-shop', tag: `new-request-${String(request.requestId)}` },
+    { ttl: 60 * 60, urgency: 'high', topic: `n${String(request.requestId)}` },
+  ).catch((err: unknown) => {
+    log.error('push delivery crashed', { error: err instanceof Error ? err.message : String(err) });
+  });
+}
+
 /** "Send a test notification": proves the whole path to the caller's own devices. */
 export async function sendTestPush(actor: AuthContext): Promise<DeliveryResult> {
   requireEnabled();

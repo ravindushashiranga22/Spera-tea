@@ -117,6 +117,10 @@ requester's devices after the commit: payload `{title, body?, url:"/dashboard", 
 recipient's language, TTL 1 hour, urgency high for Ready/Rejected. Push services answering 404/410 get the device
 deleted.
 
+Every new request (`REQUEST_CREATED`) is pushed to each tea maker's devices (everyone the in-app "new request"
+notification goes to): payload `{title:"🔔 …", body, url:"/tea-shop", tag:"new-request-<id>"}`, TTL 1 hour, urgency high.
+The person who ordered gets no push for their own request.
+
 ### Habit suggestions ("your usual drink?")
 All need `CREATE_TEA_REQUEST` and touch only the caller's own data ([how it works](habit-nudges.md)).
 - `GET /habits/me` → `{enabled, officeEnabled, habits:[{teaItemId, name, nameI18n?, quantity, instructions?, minuteOfDay, days, pattern: WEEKDAYS|ALL}]}`.

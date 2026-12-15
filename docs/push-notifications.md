@@ -20,7 +20,7 @@ Tea maker changes a status ──► API saves change + in-app notification (one
   branding, keeping the same names and sizes.
 - **Service worker**: `apps/web/public/sw.js`. It shows each pushed message (icon, vibration, one notification per
   order that updates in place) and opens or focuses the app when tapped. It caches nothing.
-- **Settings card**: "Phone notifications" on the employee dashboard (`components/push-settings.tsx`): a switch
+- **Settings card**: "Phone notifications" on the employee dashboard and on the tea shop page (`components/push-settings.tsx`): a switch
   for this device, a "Send a test" button, and the iPhone instructions when needed. Signing out turns push off for
   that browser, so a shared phone does not keep getting the previous person's updates.
 - **API**: `apps/api/src/services/push.ts`. `sendOrderStatusNotification(userId, order)` sends to all of a
@@ -28,6 +28,8 @@ Tea maker changes a status ──► API saves change + in-app notification (one
   deleted. Failures are logged and never affect the status change. Endpoints are listed in
   [api-contracts.md](api-contracts.md#phone-notifications-web-push), the collection in
   [database.md](database.md#push_subscriptions).
+- **New requests for the tea shop**: every new request is pushed to the tea makers' devices (🔔, opens the tea
+  shop board, expires after an hour). The tea shop page has its own "Phone notifications" card to turn it on.
 - **Habit suggestions**: "Your usual drink?" reminders ([habit-nudges.md](habit-nudges.md)) are pushed too, with a ☕,
   opening the dashboard; they expire after 30 minutes.
 - **Language**: messages use the same text as the in-app notification, in each person's language (English,

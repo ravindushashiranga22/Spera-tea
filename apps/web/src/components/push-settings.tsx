@@ -22,7 +22,8 @@ type State =
  * "Phone notifications" card: turns Web Push on or off for this browser. The in-app bell, toast and sound
  * keep working either way.
  */
-export function PushSettings() {
+/** `description` replaces the employee wording (the tea shop gets alerts about new requests instead). */
+export function PushSettings({ description }: { description?: string } = {}) {
   const t = useT()
   const switchId = useId()
   const [state, setState] = useState<State>({ kind: "loading" })
@@ -93,7 +94,7 @@ export function PushSettings() {
           <BellRing className="size-4 shrink-0" aria-hidden />
           {t.push.title}
         </CardTitle>
-        <CardDescription>{t.push.description}</CardDescription>
+        <CardDescription>{description ?? t.push.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {state.kind === "unavailable" ? (

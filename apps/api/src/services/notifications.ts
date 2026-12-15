@@ -15,7 +15,7 @@ import { notFound } from '../lib/errors.js';
 import { page } from '../lib/query.js';
 import { Notification, Role, User } from '../models/index.js';
 import { realtime } from '../realtime/hub.js';
-import { sendHabitNudgeInBackground, sendOrderStatusNotificationInBackground } from './push.js';
+import { sendHabitNudgeInBackground, sendNewRequestInBackground, sendOrderStatusNotificationInBackground } from './push.js';
 import type { AuthContext } from './authContext.js';
 
 type Id = Types.ObjectId;
@@ -78,6 +78,8 @@ export function publishNotifications(saved: NotificationLike[]): void {
   for (const n of saved) {
     if (n.type === 'REQUEST_STATUS_CHANGED' && n.requestId && n.status) {
       sendOrderStatusNotificationInBackground(n.recipientId, { requestId: n.requestId, status: n.status, title: n.title, body: n.body ?? undefined });
+    } else if (n.type === 'REQUEST_CREATED' && n.requestId) {
+      sendNewRequestInBackground(n.recipientId, { requestId: n.requestId, title: n.title, body: n.body ?? undefined });
     } else if (n.type === 'HABIT_NUDGE') {
       sendHabitNudgeInBackground(n.recipientId, { title: n.title, body: n.body ?? undefined });
     }

@@ -261,6 +261,28 @@ describe('order updates on the phone', () => {
     expect(sent[0]!.options.urgency).toBe('high');
   });
 
+  it("sends each new request to the tea makers' phones, not to the person who ordered", async () => {
+    enablePush();
+    const shop = await signIn(app, await createUser(deps, { roles: ['Tea Maker / Shop Operator'] }));
+    const shopPhone = subscription();
+    await subscribe(shop, shopPhone);
+    const u = await employee();
+    const ownPhone = subscription();
+    await subscribe(u.agent, ownPhone);
+    sent = [];
+
+    const id = await placeOrder(u.agent);
+    await waitForSends(1);
+    const toShop = sent.filter((s) => s.target.endpoint === shopPhone.endpoint);
+    expect(toShop).toHaveLength(1);
+    expect(toShop[0]!.payload).toMatchObject({ url: '/tea-shop', tag: `new-request-${id}` });
+    expect(toShop[0]!.payload.title).toMatch(/^🔔 /);
+    expect(toShop[0]!.options).toMatchObject({ urgency: 'high', topic: `n${id}`, ttl: 3600 });
+    expect(sent.some((s) => s.target.endpoint === ownPhone.endpoint)).toBe(false);
+    // Leave no tea-shop device behind: later tests count every send.
+    await send(shop, 'post', '/api/notifications/push/unsubscribe', { endpoint: shopPhone.endpoint }).expect(200);
+  });
+
   it("is written in the requester's language", async () => {
     enablePush();
     const u = await employee();
@@ -288,11 +310,16 @@ describe('order updates on the phone', () => {
 
     const id = await placeOrder(u.agent);
     await move(id, 'ACCEPTED', 'PENDING');
-    await vi.waitFor(async () => expect(await PushSubscription.countDocuments({ userId: u.id })).toBe(2), { timeout: 3000 });
-    const left = await PushSubscription.find({ userId: u.id }).lean();
-    expect(left.map((d) => d.endpoint).sort()).toEqual([flaky.endpoint, fine.endpoint].sort());
-    expect(left.find((d) => d.endpoint === fine.endpoint)!.lastSuccessAt).toBeInstanceOf(Date);
-    expect(left.find((d) => d.endpoint === flaky.endpoint)!.lastSuccessAt).toBeNull();
+    // Dead devices are deleted first and the delivery time is saved just after: wait for both steps.
+    await vi.waitFor(
+      async () => {
+        const left = await PushSubscription.find({ userId: u.id }).lean();
+        expect(left.map((d) => d.endpoint).sort()).toEqual([flaky.endpoint, fine.endpoint].sort());
+        expect(left.find((d) => d.endpoint === fine.endpoint)!.lastSuccessAt).toBeInstanceOf(Date);
+        expect(left.find((d) => d.endpoint === flaky.endpoint)!.lastSuccessAt).toBeNull();
+      },
+      { timeout: 3000 },
+    );
   });
 
   it('does not fail or slow the status change when the push service is down', async () => {
