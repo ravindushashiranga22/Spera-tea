@@ -50,7 +50,12 @@ export interface NewNotification {
   status?: RequestStatus;
   /** Builds the message for one language; it is written in each recipient's preferred language. */
   message: (lang: Language) => NotificationMessageInput;
+  /** Office time of a timed order, for the phone teaser (which carries no name or drink). Not stored. */
+  time?: string | undefined;
 }
+
+/** A saved notification, plus what the phone teaser needs. */
+type SavedNotification = NotificationLike & { time?: string | undefined };
 
 /** Each recipient's preferred language (English when unset). */
 async function languagesOf(ids: Id[]): Promise<Map<string, Language>> {
@@ -59,29 +64,30 @@ async function languagesOf(ids: Id[]): Promise<Map<string, Language>> {
 }
 
 /** Inserts notifications. Call inside the transaction of the change they describe. */
-export async function createNotifications(items: NewNotification[]): Promise<NotificationLike[]> {
+export async function createNotifications(items: NewNotification[]): Promise<SavedNotification[]> {
   if (items.length === 0) return [];
   const langs = await languagesOf(items.map((i) => i.recipientId));
-  const rows = items.map(({ message, ...rest }) => {
+  const rows = items.map(({ message, time: _time, ...rest }) => {
     const text = notificationMessage(langs.get(String(rest.recipientId)) ?? DEFAULT_LANGUAGE, message(langs.get(String(rest.recipientId)) ?? DEFAULT_LANGUAGE));
     return { ...rest, title: text.title.slice(0, 120), ...(text.body ? { body: text.body.slice(0, 300) } : {}) };
   });
   const docs = await Notification.create(rows, { ordered: true });
-  return docs.map((d) => d.toObject() as unknown as NotificationLike);
+  return docs.map((d, i) => ({ ...(d.toObject() as unknown as NotificationLike), time: items[i]!.time }));
 }
 
 /**
  * After commit: push each saved notification to its recipient's sockets (in-app bell and toast) and, for order
  * updates and habit suggestions, to the phones and browsers the recipient enabled for Web Push.
  */
-export function publishNotifications(saved: NotificationLike[]): void {
+export function publishNotifications(saved: SavedNotification[]): void {
   for (const n of saved) {
     if (n.type === 'REQUEST_STATUS_CHANGED' && n.requestId && n.status) {
       sendOrderStatusNotificationInBackground(n.recipientId, { requestId: n.requestId, status: n.status, title: n.title, body: n.body ?? undefined });
     } else if (n.type === 'REQUEST_CREATED' && n.requestId) {
-      sendNewRequestInBackground(n.recipientId, { requestId: n.requestId, title: n.title, body: n.body ?? undefined });
+      // The phone gets a teaser (no name or drink); the in-app bell below keeps the full text.
+      sendNewRequestInBackground(n.recipientId, { requestId: n.requestId, time: n.time });
     } else if (n.type === 'REQUEST_DUE' && n.requestId) {
-      sendNewRequestInBackground(n.recipientId, { requestId: n.requestId, title: n.title, body: n.body ?? undefined }, 'due');
+      sendNewRequestInBackground(n.recipientId, { requestId: n.requestId, time: n.time }, 'due');
     } else if (n.type === 'HABIT_NUDGE') {
       sendHabitNudgeInBackground(n.recipientId, { title: n.title, body: n.body ?? undefined });
     }

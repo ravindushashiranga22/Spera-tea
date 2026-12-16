@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, PageHeader } from "@/components/states"
 import { HabitNudges, HabitPreferences } from "@/components/tea/habit-nudge"
 import { OrderForm } from "@/components/tea/order-form"
 import { CancelRequestDialog, RequestDetailDialog } from "@/components/tea/request-dialogs"
-import { RequestProgress, RequestStatusBadge, useItemsSummary } from "@/components/tea/request-status"
+import { RequestProgress, RequestStatusBadge, SeenReceipt, useItemsSummary } from "@/components/tea/request-status"
 import { ScheduleBadge } from "@/components/tea/schedule"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -119,6 +119,7 @@ export function EmployeeDashboard() {
                         </div>
                       </div>
                       <RequestProgress status={r.status} />
+                      <SeenReceipt request={r} />
                       {r.canCancel && (
                         <div>
                           <Button variant="outline" size="sm" onClick={() => setCancelling(r)}>

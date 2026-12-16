@@ -73,6 +73,9 @@ const teaRequestSchema = new Schema(
     scheduledFor: { type: Date, default: null },
     /** When the tea shop was reminded that this timed order is due (at most once). */
     dueReminderSentAt: { type: Date, default: null },
+    /** When a tea maker first saw the order, and who (docs/order-seen.md). Missing/null = unseen. */
+    seenAt: { type: Date, default: null },
+    seenBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   {
     collection: 'teaRequests',

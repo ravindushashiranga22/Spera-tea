@@ -1,6 +1,8 @@
 import {
   DEFAULT_LANGUAGE,
   isLanguage,
+  type Language,
+  orderTeaserMessage,
   type PushConfigDto,
   type PushPayload,
   type PushSubscribeInput,
@@ -136,16 +138,21 @@ const statusOf = (err: unknown): number | undefined =>
  * Sends one message to every device of an active user, all at once. A device the push service reports as
  * gone (404 or 410: unsubscribed, app removed, expired) is deleted.
  */
-export async function deliverToUser(userId: Id | string, payload: PushPayload, options: PushSendOptions): Promise<DeliveryResult> {
+export async function deliverToUser(
+  userId: Id | string,
+  payload: PushPayload | ((lang: Language) => PushPayload),
+  options: PushSendOptions,
+): Promise<DeliveryResult> {
   const result: DeliveryResult = { sent: 0, removed: 0, failed: 0 };
   if (!state) return result;
   const { transport } = state;
-  const user = await User.findById(userId).select('status').lean();
+  const user = await User.findById(userId).select('status preferredLanguage').lean();
   if (user?.status !== 'ACTIVE') return result;
   const subs = await PushSubscription.find({ userId }).select('endpoint keys').lean();
   if (subs.length === 0) return result;
 
-  const body = JSON.stringify(payload);
+  const lang = isLanguage(user.preferredLanguage) ? user.preferredLanguage : DEFAULT_LANGUAGE;
+  const body = JSON.stringify(typeof payload === 'function' ? payload(lang) : payload);
   const outcomes = await Promise.allSettled(
     subs.map((s) => transport({ endpoint: s.endpoint, keys: { p256dh: s.keys?.p256dh ?? '', auth: s.keys?.auth ?? '' } }, body, options)),
   );
@@ -237,13 +244,17 @@ export function sendHabitNudgeInBackground(userId: Id | string, text: { title: s
   });
 }
 
+/** The tea shop board with one order opened and highlighted (docs/order-seen.md). */
+export const shopOrderPath = (requestId: Id | string) => `/tea-shop?order=${String(requestId)}`;
+
 /**
- * "New request" on a tea maker's phone, so the shop hears about an order while the app is closed. Opens the
- * tea shop board; one notification per request (tag), urgent, and stale after an hour.
+ * "New order" on a tea maker's phone, so the shop hears about an order while the app is closed. A teaser
+ * only: no name and no drink, since a lock screen is visible to anyone nearby; the tap opens that order in
+ * the app (and marks it seen). One notification per request (tag), urgent, and stale after an hour.
  */
 export function sendNewRequestInBackground(
   userId: Id | string,
-  request: { requestId: Id | string; title: string; body?: string | undefined },
+  request: { requestId: Id | string; time?: string | undefined },
   kind: 'new' | 'due' = 'new',
 ): void {
   if (!state) return;
@@ -251,11 +262,15 @@ export function sendNewRequestInBackground(
   const id = String(request.requestId);
   deliverToUser(
     userId,
-    {
-      title: `${kind === 'due' ? '⏰' : '🔔'} ${request.title}`,
-      ...(request.body ? { body: request.body } : {}),
-      url: '/tea-shop',
-      tag: kind === 'due' ? `due-request-${id}` : `new-request-${id}`,
+    (lang) => {
+      const text = kind === 'due' && request.time ? orderTeaserMessage(lang, { kind: 'due', time: request.time }) : orderTeaserMessage(lang, { kind: 'new', time: request.time });
+      return {
+        title: `${kind === 'due' ? '⏰' : '🔔'} ${text.title}`,
+        body: text.body,
+        url: shopOrderPath(id),
+        tag: kind === 'due' ? `due-request-${id}` : `new-request-${id}`,
+        requestId: id,
+      };
     },
     { ttl: 60 * 60, urgency: 'high', topic: `${kind === 'due' ? 'd' : 'n'}${id}` },
   ).catch((err: unknown) => {

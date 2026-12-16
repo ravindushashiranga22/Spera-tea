@@ -56,6 +56,8 @@ interface TeaRequestLike {
   statusHistory: StatusChange[];
   completedAt?: Date | null;
   scheduledFor?: Date | null;
+  seenAt?: Date | null;
+  seenBy?: Id | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -71,7 +73,7 @@ async function userNames(ids: Id[]): Promise<Map<string, string>> {
 
 export async function toTeaRequestDtos(viewer: AuthContext, docs: TeaRequestLike[]) {
   const names = await userNames(
-    docs.flatMap((d) => [...d.statusHistory.map((h) => h.by), ...(d.assignedTo ? [d.assignedTo] : [])]),
+    docs.flatMap((d) => [...d.statusHistory.map((h) => h.by), ...(d.assignedTo ? [d.assignedTo] : []), ...(d.seenBy ? [d.seenBy] : [])]),
   );
   const me = String(viewer.user._id);
   return docs.map((d) => ({
@@ -101,6 +103,9 @@ export async function toTeaRequestDtos(viewer: AuthContext, docs: TeaRequestLike
       findTransition(d.status, 'CANCELLED')?.actor === 'requester',
     completedAt: d.completedAt ?? undefined,
     scheduledFor: d.scheduledFor ?? null,
+    // Seen receipt (docs/order-seen.md): when a tea maker first had the order on screen.
+    seenAt: d.seenAt ?? null,
+    seenBy: d.seenBy ? { id: String(d.seenBy), fullName: names.get(String(d.seenBy)) ?? 'Former user' } : undefined,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
   }));
@@ -121,6 +126,7 @@ const requestEvent = (d: TeaRequestLike): TeaRequestEvent => ({
   status: d.status,
   version: d.statusHistory.length,
   scheduledFor: d.scheduledFor ? d.scheduledFor.toISOString() : null,
+  seenAt: d.seenAt ? d.seenAt.toISOString() : null,
 });
 
 /** After commit: tell the tea queue and the requester (their other tabs) that the request changed. */
@@ -263,19 +269,21 @@ export async function createTeaRequest(actor: AuthContext, input: CreateTeaReque
 
     // 5. Persist a "new request" notification for every tea maker (same transaction).
     const operators = (await queueOperatorIds()).filter((id) => String(id) !== String(userId));
+    const time = saved.scheduledFor ? formatOfficeTime(saved.scheduledFor, settings.officeTimeZone) : undefined;
     const notes = await createNotifications(
       operators.map((recipientId) => ({
         recipientId,
         type: 'REQUEST_CREATED' as const,
         requestId: saved._id,
         status: 'PENDING' as const,
+        time,
         message: (lang: Language) => ({
           kind: 'REQUEST_CREATED' as const,
           requestNo: saved.requestNo,
           requester: saved.requester.fullName,
           department: saved.requester.departmentName,
           items: itemsText(saved.items, lang),
-          time: saved.scheduledFor ? formatOfficeTime(saved.scheduledFor, settings.officeTimeZone) : undefined,
+          time,
         }),
       })),
     );
@@ -422,6 +430,8 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
 
   // The status change and the requester's notification commit together.
   const { updated, notes } = await inTransaction(async () => {
+    // Acting on an order means the shop has seen it; the first sighting stays if there was one.
+    await TeaRequest.updateOne({ _id: id, status: current.status, seenAt: null }, { $set: { seenAt: now, seenBy: actor.user._id } });
     const doc = await TeaRequest.findOneAndUpdate(
       { _id: id, status: current.status },
       {
@@ -444,4 +454,29 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
   publishRequest(updated, REALTIME_EVENTS.requestUpdated);
   publishNotifications(notes);
   return toDto(actor, updated);
+}
+
+// --------------------------------------------------------------------------------------------- seen
+
+/**
+ * A tea maker has the order in front of them: opened from the phone notification, opened in the app, or
+ * shown on the board. Only the first sighting is kept, and only while the order is open; the requester's
+ * screen turns from "Unseen" to "Seen" live (docs/order-seen.md). Idempotent: a repeat changes nothing.
+ */
+export async function markTeaRequestSeen(actor: AuthContext, id: string) {
+  const now = new Date();
+  const updated = await TeaRequest.findOneAndUpdate(
+    { _id: id, seenAt: null, status: { $in: OPEN_STATUSES } },
+    { $set: { seenAt: now, seenBy: actor.user._id } },
+    { returnDocument: 'after' },
+  ).lean<TeaRequestLike>();
+  if (updated) {
+    const payload = requestEvent(updated);
+    realtime().toUser(String(updated.requestedBy), REALTIME_EVENTS.requestSeen, payload);
+    realtime().toQueue(REALTIME_EVENTS.requestSeen, payload);
+    return { request: await toDto(actor, updated), changed: true };
+  }
+  const doc = await TeaRequest.findById(id).lean<TeaRequestLike>();
+  if (!doc) throw notFound('Tea request');
+  return { request: await toDto(actor, doc), changed: false };
 }

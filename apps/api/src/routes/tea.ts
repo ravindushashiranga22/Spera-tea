@@ -9,7 +9,7 @@ import {
 } from '@spera-tea/shared';
 import { idParams, sessionRoute, type RouteDef } from '../http/route.js';
 import { createTeaItem, listTeaItems, updateTeaItem } from '../services/teaItems.js';
-import { cancelTeaRequest, createTeaRequest, getTeaRequest, listTeaRequests, updateTeaRequestStatus } from '../services/teaRequests.js';
+import { cancelTeaRequest, createTeaRequest, getTeaRequest, listTeaRequests, markTeaRequestSeen, updateTeaRequestStatus } from '../services/teaRequests.js';
 
 export function teaItemRoutes(): RouteDef[] {
   return [
@@ -68,6 +68,17 @@ export function teaRequestRoutes(): RouteDef[] {
         const updated = await cancelTeaRequest(auth, params.id, body.reason);
         deps.logger.info('tea request status changed', { requestId: req.requestId, teaRequestId: updated.id, requestNo: updated.requestNo, status: updated.status, userId: String(auth.user._id) });
         return { body: updated };
+      },
+    }),
+    sessionRoute({
+      method: 'post', path: '/tea-requests/:id/seen', tag: 'Tea requests',
+      summary:
+        'Tea shop: record that the order has been seen (opened from a notification, opened in the app, or shown on the board). Only the first time counts; the requester sees it live. Idempotent.',
+      permissions: ['MANAGE_TEA_REQUESTS'], params: idParams,
+      async handler({ auth, params, req, deps }) {
+        const { request, changed } = await markTeaRequestSeen(auth, params.id);
+        if (changed) deps.logger.info('tea request seen', { requestId: req.requestId, teaRequestId: request.id, requestNo: request.requestNo, userId: String(auth.user._id) });
+        return { body: request };
       },
     }),
     sessionRoute({

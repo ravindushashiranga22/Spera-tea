@@ -28,10 +28,12 @@ Tea maker changes a status ──► API saves change + in-app notification (one
   deleted. Failures are logged and never affect the status change. Endpoints are listed in
   [api-contracts.md](api-contracts.md#phone-notifications-web-push), the collection in
   [database.md](database.md#push_subscriptions).
-- **New requests for the tea shop**: every new request is pushed to the tea makers' devices (🔔, opens the tea
-  shop board, expires after an hour). The tea shop page has its own "Phone notifications" card to turn it on.
-- **Orders coming due**: 15 minutes before a timed order's delivery time the tea makers get "⏰ Due at 09:00:
-  request #1042", opening the tea shop board ([scheduled-orders.md](scheduled-orders.md)).
+- **New requests for the tea shop**: every new request is pushed to the tea makers' devices as a teaser, "🔔 New
+  order arrived · Tap to view details", with no name and no drink. The tap opens that order on the board and marks
+  it seen ([order-seen.md](order-seen.md)); it expires after an hour. The tea shop page has its own "Phone
+  notifications" card to turn it on.
+- **Orders coming due**: 15 minutes before a timed order's delivery time the tea makers get "⏰ An order is due at
+  09:00", opening that order ([scheduled-orders.md](scheduled-orders.md)).
 - **Habit suggestions**: "Your usual drink?" reminders ([habit-nudges.md](habit-nudges.md)) are pushed too, with a ☕,
   opening the dashboard; they expire after 30 minutes.
 - **Language**: messages use the same text as the in-app notification, in each person's language (English,

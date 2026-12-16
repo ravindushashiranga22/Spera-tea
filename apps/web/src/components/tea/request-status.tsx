@@ -1,7 +1,8 @@
-import { Check } from "lucide-react"
+import { Check, Eye, EyeOff } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import type { RequestStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { useDates } from "@/i18n/format"
 import { useI18n, useT } from "@/i18n/provider"
 import type { LocalizedExtras } from "@spera-tea/shared"
 
@@ -22,6 +23,35 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
     <Badge variant="outline" className={cn("font-medium", STATUS_TONE[status])}>
       {t.status[status]}
     </Badge>
+  )
+}
+
+const OPEN: RequestStatus[] = ["PENDING", "ACCEPTED", "PREPARING", "READY"]
+
+/**
+ * The read receipt on an employee's open order (docs/order-seen.md): "Unseen" until a tea maker has the
+ * order in front of them, then "Seen at 10:02". It updates live, and is announced to screen readers.
+ * Orders the shop already acted on before receipts existed show nothing rather than a false "Unseen".
+ */
+export function SeenReceipt({ request: r, className }: { request: { status: RequestStatus; seenAt?: string | null }; className?: string }) {
+  const t = useT()
+  const dates = useDates()
+  if (!OPEN.includes(r.status) || (!r.seenAt && r.status !== "PENDING")) return null
+  const seen = !!r.seenAt
+  const Icon = seen ? Eye : EyeOff
+  return (
+    <p
+      role="status"
+      data-seen={seen}
+      className={cn(
+        "flex items-center gap-1.5 text-xs",
+        seen ? "font-medium text-sky-700 dark:text-sky-400" : "text-muted-foreground",
+        className,
+      )}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {seen ? t.tea.seenAt(dates.time(r.seenAt)) : t.tea.unseen}
+    </p>
   )
 }
 

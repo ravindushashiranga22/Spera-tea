@@ -32,4 +32,10 @@ describe("notifications", () => {
     expect(notificationHref({ type: "REQUEST_CREATED" })).toBe("/tea-shop")
     expect(notificationHref({ type: "REQUEST_STATUS_CHANGED" })).toBe("/dashboard")
   })
+
+  it("opens the order itself when the notification names one", () => {
+    const id = "65f0a1b2c3d4e5f6a7b8c9d0"
+    expect(notificationHref({ type: "REQUEST_CREATED", requestId: id })).toBe(`/tea-shop?order=${id}`)
+    expect(notificationHref({ type: "REQUEST_DUE", requestId: id })).toBe(`/tea-shop?order=${id}`)
+  })
 })

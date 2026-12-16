@@ -116,6 +116,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     const onRequest = (e: unknown) => isTeaRequestEvent(e) && fresh(e.eventId) && each((l) => l.onRequest?.(e))
     socket.on(REALTIME_EVENTS.requestCreated, onRequest)
     socket.on(REALTIME_EVENTS.requestUpdated, onRequest)
+    // "Seen" receipts: the requester's screen turns from Unseen to Seen without a status change.
+    socket.on(REALTIME_EVENTS.requestSeen, onRequest)
     socket.on(REALTIME_EVENTS.notificationCreated, (e: unknown) => isNotificationEvent(e) && fresh(e.eventId) && each((l) => l.onNotification?.(e)))
 
     return () => {

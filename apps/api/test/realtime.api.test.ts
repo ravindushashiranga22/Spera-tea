@@ -107,6 +107,32 @@ describe('socket authentication', () => {
 });
 
 describe('live request events', () => {
+  it("the employee's screen hears at once when the tea shop sees the order; nobody else's does", async () => {
+    const maker = await login(['Tea Maker / Shop Operator']);
+    const emp = await login(['Software Engineer']);
+    const other = await login(['QA Engineer']);
+    const sEmp = socketFor(emp.cookie);
+    const sOther = socketFor(other.cookie);
+    await Promise.all([connected(sEmp), connected(sOther)]);
+    const created = await order(emp);
+    expect(created.status).toBe(201);
+    const empGot = record(sEmp, REALTIME_EVENTS.requestSeen);
+    const otherGot = record(sOther, REALTIME_EVENTS.requestSeen);
+
+    const seen = await maker.send('post', `/tea-requests/${created.body.id}/seen`);
+    expect(seen.status).toBe(200);
+    await until(() => empGot.length >= 1);
+    // Seeing it again sends nothing new.
+    await maker.send('post', `/tea-requests/${created.body.id}/seen`);
+    await settle();
+
+    expect(empGot).toHaveLength(1);
+    const ev = empGot[0]!.payload as TeaRequestEvent;
+    expect(ev).toMatchObject({ requestId: created.body.id, status: 'PENDING', seenAt: seen.body.seenAt });
+    expect(Object.keys(ev).sort()).toEqual(['at', 'eventId', 'requestId', 'requestNo', 'scheduledFor', 'seenAt', 'status', 'version']);
+    expect(otherGot).toEqual([]);
+  });
+
   it('tea makers hear about new requests; other employees do not; events carry no personal data', async () => {
     const maker = await login(['Tea Maker / Shop Operator']);
     const emp = await login(['Software Engineer']);
@@ -125,8 +151,9 @@ describe('live request events', () => {
     await settle();
 
     const ev = makerGot.find((g) => g.event === REALTIME_EVENTS.requestCreated)!.payload as TeaRequestEvent;
-    // scheduledFor is the delivery time (ISO or null), not personal data.
-    expect(Object.keys(ev).sort()).toEqual(['at', 'eventId', 'requestId', 'requestNo', 'scheduledFor', 'status', 'version']);
+    // scheduledFor is the delivery time and seenAt the shop's read receipt (ISO or null), not personal data.
+    expect(Object.keys(ev).sort()).toEqual(['at', 'eventId', 'requestId', 'requestNo', 'scheduledFor', 'seenAt', 'status', 'version']);
+    expect(ev.seenAt).toBeNull();
     expect(ev.scheduledFor).toBeNull();
     expect(ev).toMatchObject({ requestId: created.body.id, status: 'PENDING', version: 1 });
     const note = makerGot.find((g) => g.event === REALTIME_EVENTS.notificationCreated)!.payload as NotificationEvent;

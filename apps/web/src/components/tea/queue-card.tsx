@@ -2,7 +2,7 @@
 
 import { LIMITS, scheduleState } from "@spera-tea/shared"
 import { Loader2, MessageSquareText, BellRing, Check, Flame, type LucideIcon, PackageCheck, X } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
@@ -46,6 +46,54 @@ export function ago(iso: string, now: number, t: Dictionary = dictionaries.en, l
   return hours < 24 ? t.time.hoursMinutesAgo(hours, minutes % 60) : formatDate(new Date(iso), locale ?? "en-GB")
 }
 
+/** Orders already reported as seen from this tab, so each is sent once. */
+const reportedSeen = new Set<string>()
+
+/**
+ * Records that the tea shop has seen an order (docs/order-seen.md). Once per order per tab unless `force`;
+ * returns the order, or null if it could not be recorded (the board still works without it).
+ */
+export async function markSeen(id: string, force = false): Promise<TeaRequest | null> {
+  if (reportedSeen.has(id) && !force) return null
+  reportedSeen.add(id)
+  try {
+    return await api<TeaRequest>(`/tea-requests/${id}/seen`, { method: "POST" })
+  } catch {
+    reportedSeen.delete(id)
+    return null
+  }
+}
+
+/** How long an unseen card must stay on screen before it counts as seen. */
+export const SEEN_AFTER_MS = 1_000
+
+/**
+ * Marks an open, unseen order as seen once its card has been on screen for a moment while the page is in
+ * front. Browsers without IntersectionObserver skip this; opening or acting on the order still counts.
+ */
+function useSeenOnScreen(ref: React.RefObject<HTMLElement | null>, r: TeaRequest) {
+  const unseen = !r.seenAt && ["PENDING", "ACCEPTED", "PREPARING", "READY"].includes(r.status)
+  useEffect(() => {
+    const el = ref.current
+    if (!unseen || !el || typeof IntersectionObserver === "undefined") return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        clearTimeout(timer)
+        if (entry?.isIntersecting && document.visibilityState === "visible") {
+          timer = setTimeout(() => void markSeen(r.id), SEEN_AFTER_MS)
+        }
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(el)
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [ref, r.id, unseen])
+}
+
 export async function moveRequest(r: TeaRequest, to: RequestStatus, reason?: string) {
   return api<TeaRequest>(`/tea-requests/${r.id}/status`, {
     method: "PATCH",
@@ -59,44 +107,65 @@ export function QueueCard({
   onChanged,
   onReject,
   onOpen,
+  onMove,
+  moving = false,
+  focused = false,
 }: {
   request: TeaRequest
   now: number
   onChanged: () => void
   onReject: (r: TeaRequest) => void
   onOpen: (r: TeaRequest) => void
+  /** The board moves the card at once and sends the change (optimistic); without it the card waits. */
+  onMove?: (r: TeaRequest, to: RequestStatus) => void
+  /** A move of this card is still being saved. */
+  moving?: boolean
+  /** Opened from a notification: highlighted. */
+  focused?: boolean
 }) {
   const { can } = useAuth()
   const { t, localized, locale } = useI18n()
-  const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const busy = saving || moving
+  const ref = useRef<HTMLElement>(null)
+  useSeenOnScreen(ref, r)
   const next = NEXT[r.status]
   // An ASAP order waiting over 10 minutes is flagged; a timed one is flagged as its time comes instead.
   const waitingLong = !r.scheduledFor && r.status === "PENDING" && now - new Date(r.createdAt).getTime() > 10 * 60_000
   const due = r.scheduledFor && r.status !== "READY" ? scheduleState(r.scheduledFor, new Date(now)) : null
 
   const advance = async () => {
-    if (!next) return
-    setBusy(true)
+    if (!next || busy) return
+    if (onMove) {
+      onMove(r, next.to)
+      return
+    }
+    setSaving(true)
     try {
       await moveRequest(r, next.to)
       toast.success(t.shop.movedTo(r.requestNo, t.status[next.to]))
     } catch (err) {
       toast.error(apiErrorMessage(activeDictionary(), err))
     } finally {
-      setBusy(false)
+      setSaving(false)
       onChanged()
     }
   }
 
   return (
     <article
+      ref={ref}
+      id={`order-${r.id}`}
       aria-labelledby={`req-${r.id}`}
+      aria-busy={busy || undefined}
+      data-focused={focused || undefined}
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs",
+        "flex scroll-mt-20 flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs transition-shadow",
         waitingLong && "border-amber-400",
         due === "DUE_SOON" && "border-amber-400 ring-1 ring-amber-400/40",
         due === "DUE_NOW" && "border-orange-500 ring-2 ring-orange-500/40",
         due === "LATE" && "border-red-500 ring-2 ring-red-500/40",
+        focused && "ring-2 ring-primary ring-offset-2 ring-offset-background",
       )}
       data-due={due ?? undefined}
     >

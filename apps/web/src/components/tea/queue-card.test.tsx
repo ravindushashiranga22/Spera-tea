@@ -10,7 +10,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), api: vi.fn() }))
 
 const { api } = await import("@/lib/api")
-const { QueueCard, RejectDialog } = await import("./queue-card")
+const { QueueCard, RejectDialog, markSeen } = await import("./queue-card")
 
 const QUEUE: PermissionCode[] = ["MANAGE_TEA_REQUESTS", "ACCEPT_TEA_REQUEST", "REJECT_TEA_REQUEST", "UPDATE_REQUEST_STATUS"]
 const card = (r = teaRequest(), handlers = { onChanged: vi.fn(), onReject: vi.fn(), onOpen: vi.fn() }) => {
@@ -54,6 +54,46 @@ describe("QueueCard", () => {
       method: "PATCH",
       body: { status: "ACCEPTED", expectedStatus: "PENDING" },
     })
+  })
+})
+
+describe("QueueCard on the board", () => {
+  it("hands the move to the board at once instead of waiting for the server", () => {
+    const onMove = vi.fn()
+    render(<QueueCard request={teaRequest()} now={Date.now()} onChanged={vi.fn()} onReject={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }))
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: teaRequest().id }), "ACCEPTED")
+    expect(api).not.toHaveBeenCalled()
+  })
+
+  it("cannot be tapped again while its move is being saved", () => {
+    const onMove = vi.fn()
+    render(<QueueCard request={teaRequest()} now={Date.now()} onChanged={vi.fn()} onReject={vi.fn()} onOpen={vi.fn()} onMove={onMove} moving />)
+    const accept = screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement
+    expect(accept.disabled).toBe(true)
+    fireEvent.click(accept)
+    expect(onMove).not.toHaveBeenCalled()
+  })
+})
+
+describe("markSeen", () => {
+  it("reports an order once per tab, unless forced (a tapped notification)", async () => {
+    vi.mocked(api).mockResolvedValue({})
+    const id = "65f0a1b2c3d4e5f6a7b8c9d1"
+    await markSeen(id)
+    await markSeen(id)
+    expect(api).toHaveBeenCalledTimes(1)
+    expect(api).toHaveBeenCalledWith(`/tea-requests/${id}/seen`, { method: "POST" })
+    await markSeen(id, true)
+    expect(api).toHaveBeenCalledTimes(2)
+  })
+
+  it("tries again later if it could not be recorded", async () => {
+    vi.mocked(api).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({})
+    const id = "65f0a1b2c3d4e5f6a7b8c9d2"
+    expect(await markSeen(id)).toBeNull()
+    await markSeen(id)
+    expect(api).toHaveBeenCalledTimes(2)
   })
 })
 

@@ -118,6 +118,22 @@ export function notificationMessage(lang: Language, m: NotificationMessageInput)
   }
 }
 
+/**
+ * What a tea maker's phone shows for a new or due order: no name and no drink, because a lock screen can be
+ * seen by anyone nearby. The tap opens the order in the app, where the details are (docs/order-seen.md).
+ */
+const TEASER = {
+  en: { tap: 'Tap to view details.', new: 'New order arrived', newFor: (t: string) => `New order for ${t}`, due: (t: string) => `An order is due at ${t}` },
+  si: { tap: 'විස්තර බැලීමට ඔබන්න.', new: 'නව ඇණවුමක් ලැබී ඇත', newFor: (t: string) => `${t} සඳහා නව ඇණවුමක් ලැබී ඇත`, due: (t: string) => `ඇණවුමක් ${t} ට නියමිතයි` },
+  ta: { tap: 'விவரங்களைப் பார்க்கத் தட்டவும்.', new: 'புதிய ஆர்டர் வந்துள்ளது', newFor: (t: string) => `${t} மணிக்கான புதிய ஆர்டர் வந்துள்ளது`, due: (t: string) => `ஒரு ஆர்டர் ${t} மணிக்கு உரியது` },
+} as const;
+
+export function orderTeaserMessage(lang: Language, m: { kind: 'new'; time?: string | undefined } | { kind: 'due'; time: string }): { title: string; body: string } {
+  const t = TEASER[lang] ?? TEASER.en;
+  const title = m.kind === 'due' ? t.due(m.time) : m.time ? t.newFor(m.time) : t.new;
+  return { title, body: t.tap };
+}
+
 /** The message sent by "Send a test notification", in the user's language. */
 export function pushTestMessage(lang: Language): { title: string; body: string } {
   switch (lang) {

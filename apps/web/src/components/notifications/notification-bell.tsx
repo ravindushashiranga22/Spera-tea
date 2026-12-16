@@ -31,8 +31,15 @@ export const isUrgent = (n: Pick<NotificationDto, "type" | "status">) =>
   n.type === "REQUEST_CREATED" || n.type === "REQUEST_DUE" || n.status === "READY"
 
 /** Where clicking a notification takes you. */
-export const notificationHref = (n: Pick<NotificationDto, "type">) =>
-  n.type === "REQUEST_CREATED" || n.type === "REQUEST_DUE" ? "/tea-shop" : n.type === "ACCOUNT_REGISTERED" ? "/admin/employees?status=PENDING" : "/dashboard"
+/** Where a notification leads; a new or due order opens that order on the board (and marks it seen). */
+export const notificationHref = (n: Pick<NotificationDto, "type" | "requestId">) =>
+  n.type === "REQUEST_CREATED" || n.type === "REQUEST_DUE"
+    ? n.requestId
+      ? `/tea-shop?order=${encodeURIComponent(n.requestId)}`
+      : "/tea-shop"
+    : n.type === "ACCOUNT_REGISTERED"
+      ? "/admin/employees?status=PENDING"
+      : "/dashboard"
 
 function ago(iso: string, t: Dictionary, locale: string) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)

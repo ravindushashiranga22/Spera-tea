@@ -46,6 +46,22 @@ describe("service worker (public/sw.js)", () => {
     expect(shown[0]!.options.vibrate).toEqual([200, 100, 200])
   })
 
+  it("keeps the order link of a new-order teaser and opens that order when tapped", async () => {
+    const id = "65f0a1b2c3d4e5f6a7b8c9d0"
+    const tab = { url: "https://tea.example.com/tea-shop", focus: vi.fn(async () => {}), navigate: vi.fn(async () => {}) }
+    const { shown, fire } = loadWorker([tab])
+    await fire("push", pushEvent({ title: "🔔 New order arrived", body: "Tap to view details.", url: `/tea-shop?order=${id}`, tag: `new-request-${id}`, requestId: id }))
+    expect(shown[0]!.options.data).toEqual({ url: `/tea-shop?order=${id}`, requestId: id })
+    await fire("notificationclick", { notification: { close: vi.fn(), data: shown[0]!.options.data } })
+    expect(tab.navigate).toHaveBeenCalledWith(`/tea-shop?order=${id}`)
+  })
+
+  it("drops an order id that is not one", async () => {
+    const { shown, fire } = loadWorker()
+    await fire("push", pushEvent({ title: "x", url: "/tea-shop", requestId: "<script>" }))
+    expect((shown[0]!.options.data as { requestId?: string }).requestId).toBeUndefined()
+  })
+
   it("still shows something for an empty or non-JSON message", async () => {
     const { shown, fire } = loadWorker()
     await fire("push", { data: null })

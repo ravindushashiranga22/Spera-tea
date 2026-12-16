@@ -1,4 +1,4 @@
-import type { NotificationType } from './schemas/notifications.js';
+import { NOTIFICATION_TYPES, type NotificationType } from './schemas/notifications.js';
 import type { RequestStatus } from './status.js';
 
 /**
@@ -11,6 +11,8 @@ export const SOCKET_PATH = '/socket.io';
 export const REALTIME_EVENTS = {
   requestCreated: 'teaRequest.created',
   requestUpdated: 'teaRequest.updated',
+  /** The tea shop opened an order for the first time (docs/order-seen.md). */
+  requestSeen: 'teaRequest.seen',
   notificationCreated: 'notification.created',
 } as const;
 
@@ -29,6 +31,8 @@ export interface TeaRequestEvent extends RealtimeEnvelope {
   version: number;
   /** Preferred delivery time (ISO), or null for "as soon as possible". */
   scheduledFor?: string | null;
+  /** When the tea shop first saw the order (ISO), or null while unseen. Sent with teaRequest.seen. */
+  seenAt?: string | null;
 }
 
 export interface NotificationEvent extends RealtimeEnvelope {
@@ -64,6 +68,8 @@ const isStatus = (v: unknown): v is RequestStatus =>
 const isEnvelope = (v: Record<string, unknown>) =>
   typeof v.eventId === 'string' && v.eventId.length > 0 && v.eventId.length <= 64 && typeof v.at === 'string';
 
+const isOptionalIso = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && !Number.isNaN(Date.parse(v)));
+
 export function isTeaRequestEvent(v: unknown): v is TeaRequestEvent {
   return (
     isObject(v) &&
@@ -72,7 +78,8 @@ export function isTeaRequestEvent(v: unknown): v is TeaRequestEvent {
     Number.isInteger(v.requestNo) &&
     isStatus(v.status) &&
     Number.isInteger(v.version) &&
-    (v.scheduledFor === undefined || v.scheduledFor === null || (typeof v.scheduledFor === 'string' && !Number.isNaN(Date.parse(v.scheduledFor))))
+    isOptionalIso(v.scheduledFor) &&
+    isOptionalIso(v.seenAt)
   );
 }
 
@@ -81,7 +88,7 @@ export function isNotificationEvent(v: unknown): v is NotificationEvent {
   const n = v.notification;
   return (
     isId(n.id) &&
-    (n.type === 'REQUEST_CREATED' || n.type === 'REQUEST_STATUS_CHANGED' || n.type === 'ACCOUNT_REGISTERED') &&
+    (NOTIFICATION_TYPES as readonly unknown[]).includes(n.type) &&
     typeof n.title === 'string' &&
     n.title.length <= 120 &&
     (n.body === undefined || (typeof n.body === 'string' && n.body.length <= 300)) &&

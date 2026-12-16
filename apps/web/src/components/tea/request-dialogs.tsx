@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api"
 import { handleFormError } from "@/lib/form-errors"
 import type { TeaRequest } from "@/lib/types"
-import { RequestProgress, RequestStatusBadge } from "./request-status"
+import { RequestProgress, RequestStatusBadge, SeenReceipt } from "./request-status"
 import { ScheduleBadge } from "./schedule"
 import { useDates } from "@/i18n/format"
 import { useI18n, useT } from "@/i18n/provider"
@@ -35,6 +35,7 @@ export function RequestDetailDialog({ request, onClose }: { request: TeaRequest 
               <DialogDescription>{t.tea.placedAt(time(request.createdAt))}</DialogDescription>
             </DialogHeader>
             <RequestProgress status={request.status} />
+            <SeenReceipt request={request} />
             <ul className="flex flex-col gap-1 text-sm">
               {request.items.map((i) => (
                 <li key={i.teaItemId} className="flex justify-between">

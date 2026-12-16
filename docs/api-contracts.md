@@ -95,6 +95,7 @@ Tea items (and the item snapshots on requests) carry optional `nameI18n` / `desc
 | GET | `/tea-requests` | `teaRequestListQuerySchema` (status[], from, to, departmentId, requestedBy, search, `scope=mine\|all`) | `scope=mine`: `VIEW_OWN_REQUESTS`; `scope=all`: `VIEW_ALL_REQUESTS` |
 | GET | `/tea-requests/:id` | – | owner with `VIEW_OWN_REQUESTS`, or `VIEW_ALL_REQUESTS`; anyone else gets `404` (existence is not revealed) |
 | PATCH | `/tea-requests/:id/status` | `updateTeaRequestStatusSchema` (`{status, reason?, expectedStatus}`) | `MANAGE_TEA_REQUESTS` **and** the step's permission (`ACCEPT_TEA_REQUEST`, `REJECT_TEA_REQUEST` or `UPDATE_REQUEST_STATUS`). Per status machine (`409 INVALID_STATUS_TRANSITION`); `expectedStatus` mismatch or a concurrent change → `409 STALE_STATE`. Accepting sets `assignedTo`; finishing sets `completedAt` |
+| POST | `/tea-requests/:id/seen` | – | `MANAGE_TEA_REQUESTS`. Records the first time a tea maker saw an open order (`seenAt`, `seenBy`) and sends `teaRequest.seen` to the requester and the tea shop. Idempotent: a repeat, a finished order or another tea maker changes nothing. → the request DTO. Unknown id → `404`. Any status change by the tea shop also records it ([order-seen.md](order-seen.md)) |
 | PATCH | `/tea-requests/:id/cancel` | `cancelTeaRequestSchema` (`{reason?}`) | requester + `CANCEL_OWN_REQUEST` + `PENDING` (`409 INVALID_STATUS_TRANSITION` otherwise; `409 STALE_STATE` if the tea shop moved it at the same moment) |
 
 ### Notifications (Phase 5)
@@ -118,13 +119,18 @@ recipient's language, TTL 1 hour, urgency high for Ready/Rejected. Push services
 deleted.
 
 Every new request (`REQUEST_CREATED`) is pushed to each tea maker's devices (everyone the in-app "new request"
-notification goes to): payload `{title:"🔔 …", body, url:"/tea-shop", tag:"new-request-<id>"}`, TTL 1 hour, urgency high.
-The person who ordered gets no push for their own request.
+notification goes to) as a teaser with no name or drink: payload `{title:"🔔 New order arrived", body:"Tap to view
+details.", url:"/tea-shop?order=<id>", tag:"new-request-<id>", requestId}` in the tea maker's language, TTL 1 hour,
+urgency high. The person who ordered gets no push for their own request. The in-app notification keeps the details.
+
+Every request DTO carries `seenAt` (ISO or `null`) and `seenBy` (`{id, fullName}`, when seen). The Socket.IO event
+`teaRequest.seen` (same payload as the other request events, plus `seenAt`) goes to the requester and the tea shop
+when an order is first seen ([order-seen.md](order-seen.md)).
 
 Every request DTO carries `scheduledFor` (ISO string, or `null` for as soon as possible), and so does the
 `tea-request:*` Socket.IO event. Fifteen minutes before a timed order's time, the tea makers get a `REQUEST_DUE`
-notification ("Due at 09:00: request #1042") in the app and as a push (`⏰`, `tag:"due-request-<id>"`, opens
-`/tea-shop`). See [scheduled-orders.md](scheduled-orders.md).
+notification ("Due at 09:00: request #1042") in the app, and a push teaser ("⏰ An order is due at 09:00",
+`tag:"due-request-<id>"`, opens `/tea-shop?order=<id>`). See [scheduled-orders.md](scheduled-orders.md).
 
 ### Habit suggestions ("your usual drink?")
 All need `CREATE_TEA_REQUEST` and touch only the caller's own data ([how it works](habit-nudges.md)).

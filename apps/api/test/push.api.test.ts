@@ -275,11 +275,40 @@ describe('order updates on the phone', () => {
     await waitForSends(1);
     const toShop = sent.filter((s) => s.target.endpoint === shopPhone.endpoint);
     expect(toShop).toHaveLength(1);
-    expect(toShop[0]!.payload).toMatchObject({ url: '/tea-shop', tag: `new-request-${id}` });
+    // Intended change (docs/order-seen.md): the tap opens this order, not just the board.
+    expect(toShop[0]!.payload).toMatchObject({ url: `/tea-shop?order=${id}`, tag: `new-request-${id}`, requestId: id });
     expect(toShop[0]!.payload.title).toMatch(/^🔔 /);
     expect(toShop[0]!.options).toMatchObject({ urgency: 'high', topic: `n${id}`, ttl: 3600 });
     expect(sent.some((s) => s.target.endpoint === ownPhone.endpoint)).toBe(false);
     // Leave no tea-shop device behind: later tests count every send.
+    await send(shop, 'post', '/api/notifications/push/unsubscribe', { endpoint: shopPhone.endpoint }).expect(200);
+  });
+
+  it("is a teaser on the tea maker's phone: no name and no drink, in the tea maker's language", async () => {
+    enablePush();
+    const shop = await signIn(app, await createUser(deps, { roles: ['Tea Maker / Shop Operator'] }));
+    await send(shop, 'put', '/api/auth/me/preferences', { preferredLanguage: 'si' });
+    const shopPhone = subscription();
+    await subscribe(shop, shopPhone);
+    const u = await employee();
+    await User.updateOne({ _id: u.id }, { $set: { fullName: 'Kamal Teaser' } });
+    sent = [];
+
+    const id = await placeOrder(u.agent);
+    await waitForSends(1);
+    const toShop = sent.find((s) => s.target.endpoint === shopPhone.endpoint)!;
+    expect(toShop.payload).toEqual({
+      title: '🔔 නව ඇණවුමක් ලැබී ඇත',
+      body: 'විස්තර බැලීමට ඔබන්න.',
+      url: `/tea-shop?order=${id}`,
+      tag: `new-request-${id}`,
+      requestId: id,
+    });
+    const text = JSON.stringify(toShop.payload);
+    expect(text).not.toMatch(/Kamal|Plain Tea/);
+    // The in-app bell, behind sign-in, keeps the details.
+    const bell = await shop.get('/api/notifications?pageSize=1');
+    expect(bell.body.items[0].body).toContain('Kamal Teaser');
     await send(shop, 'post', '/api/notifications/push/unsubscribe', { endpoint: shopPhone.endpoint }).expect(200);
   });
 

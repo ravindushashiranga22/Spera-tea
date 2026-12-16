@@ -68,6 +68,8 @@ Index: `{isActive:1, isAvailable:1, sortOrder:1}`.
 | `instructions` | string | ≤300, trimmed |
 | `scheduledFor` | Date \| null | preferred delivery time; `null` = as soon as possible. Today, office hours, ≥10 min ahead ([scheduled-orders.md](scheduled-orders.md)) |
 | `dueReminderSentAt` | Date \| null | when the tea shop's "due soon" reminder went out (set at once if ordered inside the 15-minute window) |
+| `seenAt` | Date \| null | when a tea maker first saw the order; missing/`null` = unseen ([order-seen.md](order-seen.md)) |
+| `seenBy` | ObjectId → users \| null | who saw it first |
 | `status` | enum (below) | default `PENDING` |
 | `assignedTo` | ObjectId → users | set on `ACCEPTED` |
 | `reason` | string | ≤300; required for `REJECTED`; optional for `CANCELLED` |

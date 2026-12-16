@@ -83,6 +83,9 @@ export interface TeaRequest {
   completedAt?: string
   /** Preferred delivery time (ISO); null = as soon as possible. */
   scheduledFor: string | null
+  /** When a tea maker first saw the order (ISO); null while unseen (docs/order-seen.md). */
+  seenAt: string | null
+  seenBy?: { id: string; fullName: string }
   createdAt: string
   updatedAt: string
 }

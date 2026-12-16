@@ -88,9 +88,10 @@ contract in `packages/shared/src/realtime.ts`.
   `Origin` is present and is not `APP_ORIGIN` is refused (403) – cross-site WebSocket hijacking defence.
 - Rooms: `user:<userId>` (always), `queue:tea` (only while the user holds `MANAGE_TEA_REQUESTS`).
   Decided by the server; no client event handlers exist, so clients cannot join rooms or change state.
-- Events (server → client): `teaRequest.created`, `teaRequest.updated` → `queue:tea` and the
-  requester; `notification.created` → the recipient only. Request events carry only
-  `eventId, at, requestId, requestNo, status, version` (no names or items): clients re-read through REST,
+- Events (server → client): `teaRequest.created`, `teaRequest.updated`, `teaRequest.seen`
+  ([order-seen.md](order-seen.md)) → `queue:tea` and the requester; `notification.created` → the recipient only.
+  Request events carry only `eventId, at, requestId, requestNo, status, version, scheduledFor, seenAt` (no names or
+  items): clients re-read through REST,
   which enforces permissions. `version` = number of status-history entries. Clients drop repeated
   `eventId`s.
 - Emitted only after the transaction commits. Notifications are written in the same transaction as the

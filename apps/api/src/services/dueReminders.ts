@@ -52,6 +52,7 @@ export async function runDueReminderCheck(now: Date, logger: Logger): Promise<{ 
         type: 'REQUEST_DUE' as const,
         requestId: r._id,
         status: r.status,
+        time,
         message: (lang: Language) => ({
           kind: 'REQUEST_DUE' as const,
           requestNo: r.requestNo,

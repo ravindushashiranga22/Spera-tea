@@ -33,7 +33,11 @@ self.addEventListener("push", (event) => {
       // A newer update for the same order replaces the old one, and still buzzes.
       renotify: typeof data.tag === "string",
       vibrate: [200, 100, 200],
-      data: { url: safePath(data.url || "/dashboard") },
+      // The order it is about (if any): the url already opens it, e.g. /tea-shop?order=<id>.
+      data: {
+        url: safePath(data.url || "/dashboard"),
+        requestId: typeof data.requestId === "string" && /^[a-f0-9]{24}$/i.test(data.requestId) ? data.requestId : undefined,
+      },
     }),
   )
 })

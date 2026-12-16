@@ -65,4 +65,6 @@ export interface PushPayload {
   url: string;
   /** Notifications with the same tag replace each other (one per request). */
   tag?: string;
+  /** The order the notification is about, so a tap can open it (docs/order-seen.md). */
+  requestId?: string;
 }
