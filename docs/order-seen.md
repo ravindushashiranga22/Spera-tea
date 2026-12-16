@@ -18,10 +18,11 @@ seen it.
 
    A timed order says "New order for 10:30", and its 15-minute reminder says "⏰ An order is due at 10:30". The
    time is not personal, so it stays in. The language is the tea maker's own.
-3. **The tea maker taps it.** The app opens at `/tea-shop?order=<id>`. The order is marked seen straight away. Its
-   card is scrolled into view and highlighted for a few seconds, then the address goes back to `/tea-shop`.
-   If the order is no longer on the board (already finished, or hidden by a search), it opens in the detail
-   dialog instead.
+3. **The tea maker taps it.** The app opens at `/tea-shop?order=<id>`. The order is marked seen straight away and
+   shown in a **view-only panel**: who ordered it (name, department, employee ID), the drinks, the instructions,
+   ASAP or the delivery time, the seen receipt and the history. The panel has no Accept or Reject, so a tap on a
+   busy phone cannot change the order by accident. Closing it returns to the board, where the order's card keeps
+   its buttons; the address goes back to `/tea-shop`.
 4. **Kamal's card changes to *Seen by the tea shop at 13:12*** at once, without a reload. The time is in his
    language.
 
@@ -38,7 +39,9 @@ The first of these, while the order is still open (Waiting, Accepted, Preparing 
 Only the first sighting is kept (`seenAt`, `seenBy`). Seeing it again, or by another tea maker, changes nothing
 and sends nothing. A cancelled or finished order is never marked.
 
-The employee sees the receipt on their open orders and in the order's details. Orders the tea shop had already
+The employee sees the receipt on their open orders and in the order's details. Their order card is kept short:
+order number, drinks, ASAP or the time, the status badge, the receipt and Cancel while allowed. The
+Waiting → Delivered stage bar is only in the order's details. Orders the tea shop had already
 accepted before this feature existed have no receipt, so they show nothing rather than a false "Unseen".
 
 ## Lighter tea shop board on phones
@@ -76,10 +79,10 @@ Use two browsers, or one normal and one private window, so the two people stay s
 2. In the other window, sign in as an employee (Kamal) and order a Milk Tea. His card says *Unseen by the tea
    shop*.
 3. The tea maker's phone shows "🔔 New order arrived · Tap to view details": no name, no drink.
-4. Tap it. The board opens with that order highlighted.
+4. Tap it. The order opens in a panel with its details and no Accept or Reject buttons.
 5. Kamal's card now says *Seen by the tea shop at …* without refreshing. Switch his language to සිංහල or தமிழ்
    to check the text.
-6. On the tea maker's phone, tap **Accept**: the card jumps to *In progress* straight away.
+6. Close the panel. On the board, tap **Accept** on that card: it jumps to *In progress* straight away.
 
 Automated tests: `apps/api/test/seen.api.test.ts`, the teaser and live-event cases in `push.api.test.ts` and
-`realtime.api.test.ts`, and `seen-receipt.test.tsx`, `queue-card.test.tsx` and `sw.test.ts` in the web app.
+`realtime.api.test.ts`, and `seen-receipt.test.tsx`, `request-detail.test.tsx`, `queue-card.test.tsx` and `sw.test.ts` in the web app.

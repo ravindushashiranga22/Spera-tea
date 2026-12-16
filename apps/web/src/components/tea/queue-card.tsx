@@ -109,7 +109,6 @@ export function QueueCard({
   onOpen,
   onMove,
   moving = false,
-  focused = false,
 }: {
   request: TeaRequest
   now: number
@@ -120,8 +119,6 @@ export function QueueCard({
   onMove?: (r: TeaRequest, to: RequestStatus) => void
   /** A move of this card is still being saved. */
   moving?: boolean
-  /** Opened from a notification: highlighted. */
-  focused?: boolean
 }) {
   const { can } = useAuth()
   const { t, localized, locale } = useI18n()
@@ -158,14 +155,12 @@ export function QueueCard({
       id={`order-${r.id}`}
       aria-labelledby={`req-${r.id}`}
       aria-busy={busy || undefined}
-      data-focused={focused || undefined}
       className={cn(
-        "flex scroll-mt-20 flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs transition-shadow",
+        "flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs",
         waitingLong && "border-amber-400",
         due === "DUE_SOON" && "border-amber-400 ring-1 ring-amber-400/40",
         due === "DUE_NOW" && "border-orange-500 ring-2 ring-orange-500/40",
         due === "LATE" && "border-red-500 ring-2 ring-red-500/40",
-        focused && "ring-2 ring-primary ring-offset-2 ring-offset-background",
       )}
       data-due={due ?? undefined}
     >

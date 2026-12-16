@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, PageHeader } from "@/components/states"
 import { HabitNudges, HabitPreferences } from "@/components/tea/habit-nudge"
 import { OrderForm } from "@/components/tea/order-form"
 import { CancelRequestDialog, RequestDetailDialog } from "@/components/tea/request-dialogs"
-import { RequestProgress, RequestStatusBadge, SeenReceipt, useItemsSummary } from "@/components/tea/request-status"
+import { RequestStatusBadge, SeenReceipt, useItemsSummary } from "@/components/tea/request-status"
 import { ScheduleBadge } from "@/components/tea/schedule"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -118,7 +118,7 @@ export function EmployeeDashboard() {
                           <ScheduleBadge request={r} />
                         </div>
                       </div>
-                      <RequestProgress status={r.status} />
+                      {/* The status badge says where the order is; the full stage bar stays in its details. */}
                       <SeenReceipt request={r} />
                       {r.canCancel && (
                         <div>

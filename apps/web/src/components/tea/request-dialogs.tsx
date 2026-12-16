@@ -19,7 +19,16 @@ import { useI18n, useT } from "@/i18n/provider"
 
 
 /** Read-only details with the full status history. */
-export function RequestDetailDialog({ request, onClose }: { request: TeaRequest | null; onClose: () => void }) {
+export function RequestDetailDialog({
+  request,
+  onClose,
+  showRequester = false,
+}: {
+  request: TeaRequest | null
+  onClose: () => void
+  /** The tea shop's view: who ordered it and from which department. */
+  showRequester?: boolean
+}) {
   const { t, localized } = useI18n()
   const time = useDates().dateTime
   return (
@@ -34,6 +43,15 @@ export function RequestDetailDialog({ request, onClose }: { request: TeaRequest 
               </DialogTitle>
               <DialogDescription>{t.tea.placedAt(time(request.createdAt))}</DialogDescription>
             </DialogHeader>
+            {showRequester && (
+              <p className="text-sm">
+                <span className="font-medium">{request.requester.fullName}</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {request.requester.department.name} · {request.requester.employeeId}
+                </span>
+              </p>
+            )}
             <RequestProgress status={request.status} />
             <SeenReceipt request={request} />
             <ul className="flex flex-col gap-1 text-sm">

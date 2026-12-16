@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useApi, useDebounced } from "@/hooks/use-api"
-import { qs } from "@/lib/api"
+import { api, qs } from "@/lib/api"
 import { useLiveRefresh } from "@/lib/realtime"
 import type { Department, Paginated, RequestStatus, TeaRequest } from "@/lib/types"
 import { useI18n } from "@/i18n/provider"
@@ -132,8 +132,9 @@ function Board() {
     }
   }
 
-  // Tapped phone notification (/tea-shop?order=<id>): mark it seen, then show that order. The link stays
-  // in the address bar while the card is highlighted, so a reload shows the same thing.
+  // Tapped phone notification (/tea-shop?order=<id>): mark the order seen and show it in a view-only panel,
+  // with no Accept or Reject there, so a tap on a busy phone cannot change it by accident. Closing the panel
+  // returns to the board, where the card keeps its buttons (docs/order-seen.md).
   const router = useRouter()
   const params = useSearchParams()
   const linkedParam = params.get("order")
@@ -142,12 +143,19 @@ function Board() {
   useEffect(() => {
     if (!linked) return
     let live = true
-    void markSeen(linked, true).then((order) => live && setLinkedOrder(order))
+    void markSeen(linked, true)
+      // If the seen mark could not be saved, still show the order.
+      .then((order) => order ?? api<TeaRequest>(`/tea-requests/${linked}`).catch(() => null))
+      .then((order) => live && setLinkedOrder(order))
     return () => {
       live = false
     }
   }, [linked])
-  const clearLink = useCallback(() => router.replace("/tea-shop", { scroll: false }), [router])
+  const linkedDetail = linked && linkedOrder?.id === linked ? linkedOrder : null
+  const closeDetail = () => {
+    setDetail(null)
+    if (linked) router.replace("/tea-shop", { scroll: false })
+  }
 
   // Each open order once, with any pending move applied, in the column of the status it shows.
   const shown = new Map<string, TeaRequest>()
@@ -158,28 +166,6 @@ function Board() {
     if (!before || before.updatedAt < r.updatedAt) shown.set(r.id, current)
   }
   const inColumn = (id: string) => [...shown.values()].filter((r) => COLUMN_OF[r.status] === id)
-  const loaded = !!(incoming.data && working.data && ready.data)
-
-  // An open order is shown on the board: scrolled to and highlighted for a few seconds. One that was already
-  // finished when the link was opened is shown in the detail dialog instead. Decided from the order as it
-  // was then, so a card finished meanwhile does not pop a dialog open.
-  const linkedDetail = linked && linkedOrder?.id === linked && !COLUMN_OF[linkedOrder.status] ? linkedOrder : null
-  const linkedCardReady = !!linked && loaded && shown.has(linked)
-  const scrolledTo = useRef<string | null>(null)
-  useEffect(() => {
-    if (!linked || !linkedCardReady || scrolledTo.current === linked) return
-    scrolledTo.current = linked
-    document.getElementById(`order-${linked}`)?.scrollIntoView({ block: "center", behavior: "smooth" })
-  }, [linked, linkedCardReady])
-  useEffect(() => {
-    if (!linked || linkedDetail) return
-    const timer = setTimeout(clearLink, 6_000)
-    return () => clearTimeout(timer)
-  }, [linked, linkedDetail, clearLink])
-  const closeDetail = () => {
-    setDetail(null)
-    if (linkedDetail) clearLink()
-  }
 
   const columns = [
     { id: "incoming", title: t.shop.incoming, hint: t.shop.incomingHint, data: incoming, empty: t.shop.incomingEmpty },
@@ -265,7 +251,6 @@ function Board() {
                     onOpen={open}
                     onMove={move}
                     moving={moves[r.id]?.saving === true && moves[r.id]?.from === r.updatedAt}
-                    focused={linked === r.id}
                   />
                 )
                 return (
@@ -327,7 +312,7 @@ function Board() {
           refresh()
         }}
       />
-      <RequestDetailDialog request={detail ?? linkedDetail} onClose={closeDetail} />
+      <RequestDetailDialog request={detail ?? linkedDetail} onClose={closeDetail} showRequester />
     </>
   )
 }
