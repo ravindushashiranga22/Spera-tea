@@ -18,6 +18,11 @@ describe('request status machine', () => {
     }
   });
 
+  it('lets the tea shop deliver an accepted order in one step (the two-column board)', () => {
+    expect(findTransition('ACCEPTED', 'DELIVERED')).toMatchObject({ permission: 'UPDATE_REQUEST_STATUS', actor: 'queue' });
+    expect(nextStatuses('ACCEPTED')[0]).toBe('DELIVERED');
+  });
+
   it('allows reject and cancel only from PENDING', () => {
     for (const s of REQUEST_STATUSES) {
       expect(Boolean(findTransition(s, 'REJECTED'))).toBe(s === 'PENDING');

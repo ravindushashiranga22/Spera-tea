@@ -33,6 +33,9 @@ export const TRANSITIONS: readonly TransitionRule[] = [
   { from: 'PENDING', to: 'ACCEPTED', permission: 'ACCEPT_TEA_REQUEST', actor: 'queue', reasonRequired: false },
   { from: 'PENDING', to: 'REJECTED', permission: 'REJECT_TEA_REQUEST', actor: 'queue', reasonRequired: true },
   { from: 'PENDING', to: 'CANCELLED', permission: 'CANCEL_OWN_REQUEST', actor: 'requester', reasonRequired: false },
+  // The tea shop board's two-column flow: an accepted order ("Done" for the employee) is delivered in one tap.
+  { from: 'ACCEPTED', to: 'DELIVERED', permission: 'UPDATE_REQUEST_STATUS', actor: 'queue', reasonRequired: false },
+  // The longer path is kept so orders already preparing or ready can still be finished.
   { from: 'ACCEPTED', to: 'PREPARING', permission: 'UPDATE_REQUEST_STATUS', actor: 'queue', reasonRequired: false },
   { from: 'PREPARING', to: 'READY', permission: 'UPDATE_REQUEST_STATUS', actor: 'queue', reasonRequired: false },
   { from: 'READY', to: 'DELIVERED', permission: 'UPDATE_REQUEST_STATUS', actor: 'queue', reasonRequired: false },

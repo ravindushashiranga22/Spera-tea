@@ -64,13 +64,15 @@ export function SeenReceipt({ request: r, className }: { request: { status: Requ
   )
 }
 
-const FLOW: RequestStatus[] = ["PENDING", "ACCEPTED", "PREPARING", "READY", "DELIVERED"]
+/** Waiting → Accepted ("Done" for the employee) → Delivered. Older orders still preparing or ready sit on the middle step. */
+const FLOW: RequestStatus[] = ["PENDING", "ACCEPTED", "DELIVERED"]
+const STEP_OF: Partial<Record<RequestStatus, number>> = { PENDING: 0, ACCEPTED: 1, PREPARING: 1, READY: 1, DELIVERED: 2 }
 
 /** Progress along the happy path. Not shown for rejected or cancelled requests. */
 export function RequestProgress({ status, asRequester = false }: { status: RequestStatus; asRequester?: boolean }) {
   const t = useT()
   const label = useStatusLabel(asRequester)
-  const current = FLOW.indexOf(status)
+  const current = STEP_OF[status] ?? -1
   if (current < 0) return null
   return (
     <ol className="flex items-center gap-1" aria-label={t.status.progress(label(status))}>

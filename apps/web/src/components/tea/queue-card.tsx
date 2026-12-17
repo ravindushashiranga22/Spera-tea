@@ -1,7 +1,7 @@
 "use client"
 
 import { LIMITS, scheduleState } from "@spera-tea/shared"
-import { Loader2, MessageSquareText, BellRing, Check, Flame, type LucideIcon, PackageCheck, X } from "lucide-react"
+import { Loader2, MessageSquareText, BellRing, Check, type LucideIcon, PackageCheck, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth/auth-provider"
@@ -20,10 +20,12 @@ import { activeDictionary, apiErrorMessage } from "@/i18n/translate"
 import { formatDate } from "@/i18n/dates"
 
 /** The single next step for each open status, and the permission it needs (mirrors the API's status machine). */
-type Step = { to: RequestStatus; label: "accept" | "startPreparing" | "markReady" | "markDelivered"; icon: LucideIcon; permission: "ACCEPT_TEA_REQUEST" | "UPDATE_REQUEST_STATUS" }
+type Step = { to: RequestStatus; label: "accept" | "markReady" | "markDelivered"; icon: LucideIcon; permission: "ACCEPT_TEA_REQUEST" | "UPDATE_REQUEST_STATUS" }
 const NEXT: Partial<Record<RequestStatus, Step>> = {
   PENDING: { to: "ACCEPTED", label: "accept", icon: Check, permission: "ACCEPT_TEA_REQUEST" },
-  ACCEPTED: { to: "PREPARING", label: "startPreparing", icon: Flame, permission: "UPDATE_REQUEST_STATUS" },
+  // Two-column board: accepted ("Done" for the employee) goes straight to delivered. Orders already preparing
+  // or ready keep their remaining steps.
+  ACCEPTED: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, permission: "UPDATE_REQUEST_STATUS" },
   PREPARING: { to: "READY", label: "markReady", icon: BellRing, permission: "UPDATE_REQUEST_STATUS" },
   READY: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, permission: "UPDATE_REQUEST_STATUS" },
 }

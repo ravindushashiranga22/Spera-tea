@@ -143,7 +143,8 @@ transactions to serialise check-then-write rules: `rbac-guard` (last-admin rule)
 | PENDING | ACCEPTED | `ACCEPT_TEA_REQUEST` | sets `assignedTo` |
 | PENDING | REJECTED | `REJECT_TEA_REQUEST` | `reason` required |
 | PENDING | CANCELLED | `CANCEL_OWN_REQUEST` | actor must be the requester |
-| ACCEPTED | PREPARING | `UPDATE_REQUEST_STATUS` | |
+| ACCEPTED | DELIVERED | `UPDATE_REQUEST_STATUS` | sets `completedAt`; the two-column tea shop board's one-tap finish ([order-seen.md](order-seen.md#two-column-tea-shop-board)) |
+| ACCEPTED | PREPARING | `UPDATE_REQUEST_STATUS` | longer path, kept for orders already under way |
 | PREPARING | READY | `UPDATE_REQUEST_STATUS` | |
 | READY | DELIVERED | `UPDATE_REQUEST_STATUS` | sets `completedAt` |
 

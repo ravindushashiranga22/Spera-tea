@@ -42,10 +42,11 @@ function startOfDay(now: number) {
 /** When an order should be made: its delivery time, or when it was placed for ASAP orders. */
 const dueKey = (r: TeaRequest) => new Date(r.scheduledFor ?? r.createdAt).getTime()
 
-const COLUMN_OF: Partial<Record<RequestStatus, "incoming" | "working" | "ready">> = {
+/** Two columns: Incoming (Waiting) and Ready (accepted – "Done" for the employee – until delivered). */
+const COLUMN_OF: Partial<Record<RequestStatus, "incoming" | "ready">> = {
   PENDING: "incoming",
-  ACCEPTED: "working",
-  PREPARING: "working",
+  ACCEPTED: "ready",
+  PREPARING: "ready",
   READY: "ready",
 }
 
@@ -88,8 +89,7 @@ function Board() {
     `/tea-requests${qs({ scope: "all", status, sort: "createdAt", pageSize: 50, ...filters, ...extra })}`
 
   const incoming = useApi<Paginated<TeaRequest>>(list("PENDING"))
-  const working = useApi<Paginated<TeaRequest>>(list("ACCEPTED,PREPARING"))
-  const ready = useApi<Paginated<TeaRequest>>(list("READY"))
+  const ready = useApi<Paginated<TeaRequest>>(list("ACCEPTED,PREPARING,READY"))
   const done = useApi<Paginated<TeaRequest>>(
     list("DELIVERED,REJECTED,CANCELLED", { from: startOfDay(now), sort: "-createdAt", pageSize: 8 }),
   )
@@ -99,7 +99,6 @@ function Board() {
   const [detail, setDetail] = useState<TeaRequest | null>(null)
   const refresh = useCoalesced(() => {
     incoming.reload()
-    working.reload()
     ready.reload()
     done.reload()
   })
@@ -162,7 +161,7 @@ function Board() {
 
   // Each open order once, with any pending move applied, in the column of the status it shows.
   const shown = new Map<string, TeaRequest>()
-  for (const r of [...(incoming.data?.items ?? []), ...(working.data?.items ?? []), ...(ready.data?.items ?? [])]) {
+  for (const r of [...(incoming.data?.items ?? []), ...(ready.data?.items ?? [])]) {
     const pending = moves[r.id]
     const current = pending && pending.from === r.updatedAt ? { ...r, status: pending.to } : r
     const before = shown.get(r.id)
@@ -172,7 +171,6 @@ function Board() {
 
   const columns = [
     { id: "incoming", title: t.shop.incoming, hint: t.shop.incomingHint, data: incoming, empty: t.shop.incomingEmpty },
-    { id: "working", title: t.shop.working, hint: t.shop.workingHint, data: working, empty: t.shop.workingEmpty },
     { id: "ready", title: t.shop.ready, hint: t.shop.readyHint, data: ready, empty: t.shop.readyEmpty },
   ]
 
@@ -215,7 +213,7 @@ function Board() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {columns.map((c) => (
           <section key={c.id} aria-label={c.title} className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-3">
             <header className="flex items-baseline justify-between px-1">

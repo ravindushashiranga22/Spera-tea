@@ -106,6 +106,18 @@ describe('POST /api/tea-requests/:id/seen with open (the requester sees "Done")'
     expect(notes.body.items.some((n: { requestId: string; status: string }) => n.requestId === id && n.status === 'ACCEPTED')).toBe(true);
   });
 
+  it('then one tap delivers it, and the employee is told', async () => {
+    const { agent, id } = await employeeWithOrder();
+    await send(maker, 'post', `/api/tea-requests/${id}/seen`, { open: true });
+    const res = await send(maker, 'patch', `/api/tea-requests/${id}/status`, { status: 'DELIVERED', expectedStatus: 'ACCEPTED' });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('DELIVERED');
+    expect(res.body.completedAt).toEqual(expect.any(String));
+    expect(res.body.statusHistory.map((h: { to: string }) => h.to)).toEqual(['PENDING', 'ACCEPTED', 'DELIVERED']);
+    const notes = await agent.get('/api/notifications');
+    expect(notes.body.items.some((n: { requestId: string; status: string }) => n.requestId === id && n.status === 'DELIVERED')).toBe(true);
+  });
+
   it('accepts an order that was already seen on the board, keeping the first sighting', async () => {
     const { id } = await employeeWithOrder();
     const shown = await send(maker, 'post', `/api/tea-requests/${id}/seen`);

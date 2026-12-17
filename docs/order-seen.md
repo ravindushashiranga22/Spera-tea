@@ -25,14 +25,31 @@ seen it.
    its buttons; the address goes back to `/tea-shop`.
 4. **Kamal's card changes at once, without a reload:** the badge goes from *Waiting* to **Done** and the receipt
    to *Seen by the tea shop at 13:12*. Both are in his language (Done: සම්පූර්ණයි, முடிந்தது). Cancel disappears,
-   as for any accepted order. The order stays under *In progress* while the tea shop makes it (Preparing,
-   Ready) and moves to *Recently finished* when delivered.
+   as for any accepted order. The order stays under *In progress* until the tea shop marks it delivered, then
+   moves to *Recently finished*.
 
 ## Opening an order accepts it ("Done")
 
 "Done" is what the employee sees for an **Accepted** order: the tea shop has opened it and taken it on. The tea
-shop's own screens keep the word *Accepted*, and their Preparing → Ready → Delivered steps are unchanged. No new
-status and no data migration.
+shop's own screens keep the word *Accepted*. No new status and no data migration.
+
+## Two-column tea shop board
+
+The board has two columns:
+
+| Column | Holds | Card button |
+|---|---|---|
+| **Incoming** | Waiting orders (the employee sees *Waiting*) | Accept, Reject |
+| **Ready** | Accepted orders (the employee sees *Done*) | **Mark delivered** |
+
+So an order goes Waiting → Accepted ("Done") → Delivered: opening it (or tapping Accept) moves it to Ready, and
+one tap delivers it. The status rules allow Accepted → Delivered directly (`packages/shared/src/status.ts`,
+[database.md](database.md#request-status-machine)). The Preparing and Ready statuses still exist for older orders:
+an order already in Preparing shows in the Ready column with **Mark ready**, then **Mark delivered**. The order's
+stage bar has three steps: Waiting → Accepted (Done) → Delivered.
+
+Reports keep working, but the "ready" count and "time to ready" stay empty for orders delivered straight from
+Accepted, because they skip that step.
 
 A Waiting order is accepted when a tea maker **opens it**: from the phone notification, from the in-app bell, or
 by tapping it on the board (`POST /tea-requests/:id/seen` with `{"open": true}`). The card merely being on screen
@@ -65,8 +82,7 @@ accepted before this feature existed have no receipt, so they show nothing rathe
 
 ## Lighter tea shop board on phones
 
-- **One tap moves a card.** Accept, Start preparing, Mark ready and Mark delivered move the card to its new
-  column at once; the change is saved in the background. If the server refuses (someone else moved it first),
+- **One tap moves a card.** Accept and Mark delivered move the card to its new column at once; the change is saved in the background. If the server refuses (someone else moved it first),
   the card goes back and the reason is shown. The card's button is disabled until the save finishes, so a
   double tap cannot send two changes.
 - **One reload per change.** Your own tap and its live echo used to reload the board twice; bursts within a
@@ -101,8 +117,9 @@ Use two browsers, or one normal and one private window, so the two people stay s
 4. Tap it. The order opens in a panel with its details and no Accept or Reject buttons.
 5. Kamal's card now says **Done** and *Seen by the tea shop at …* without refreshing. Switch his language to සිංහල or தமிழ்
    to check the text.
-6. Close the panel. The card is already under *In progress* with **Start preparing**; a card that was only shown
-   on the board (not opened) still says Waiting and has **Accept**.
+6. Close the panel. The card is already in the **Ready** column with **Mark delivered**; a card that was only shown
+   on the board (not opened) is still in **Incoming** and has **Accept**.
+7. Tap **Mark delivered**. The card moves to *Finished today*, and Kamal's order moves to *Recently finished*.
 
 Automated tests: `apps/api/test/seen.api.test.ts`, the teaser and live-event cases in `push.api.test.ts` and
 `realtime.api.test.ts`, and `seen-receipt.test.tsx`, `request-detail.test.tsx`, `queue-card.test.tsx` and `sw.test.ts` in the web app.

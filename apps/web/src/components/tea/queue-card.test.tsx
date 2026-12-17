@@ -39,6 +39,14 @@ describe("QueueCard", () => {
     expect(screen.queryByRole("button", { name: "Reject" })).toBeNull()
   })
 
+  it("delivers an accepted order in one tap (two-column board)", () => {
+    const onMove = vi.fn()
+    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onReject={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
+    expect(screen.queryByRole("button", { name: "Start preparing" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Mark delivered" }))
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ status: "ACCEPTED" }), "DELIVERED")
+  })
+
   it("shows the next step for each status", () => {
     card(teaRequest({ status: "READY" }))
     expect(screen.getByRole("button", { name: "Mark delivered" })).toBeTruthy()
