@@ -98,32 +98,33 @@ describe("QueueCard on the board", () => {
 })
 
 describe("markSeen", () => {
-  it("reports an order once per tab, unless forced (a tapped notification)", async () => {
-    vi.mocked(api).mockResolvedValue({})
-    const id = "65f0a1b2c3d4e5f6a7b8c9d1"
-    await markSeen(id)
-    await markSeen(id)
-    expect(api).toHaveBeenCalledTimes(1)
-    expect(api).toHaveBeenCalledWith(`/tea-requests/${id}/seen`, { method: "POST" })
-    await markSeen(id, true)
-    expect(api).toHaveBeenCalledTimes(2)
-  })
-
-  it("asks the server to accept the order when a tea maker opens it, every time", async () => {
+  it("is sent each time the tea shop opens an order, asking the server to record Seen and Done", async () => {
     vi.mocked(api).mockResolvedValue({})
     const id = "65f0a1b2c3d4e5f6a7b8c9d3"
     await markSeen(id)
-    await markSeen(id, false, true)
-    await markSeen(id, false, true)
-    expect(api).toHaveBeenCalledTimes(3)
+    await markSeen(id)
+    expect(api).toHaveBeenCalledTimes(2)
     expect(api).toHaveBeenLastCalledWith(`/tea-requests/${id}/seen`, { method: "POST", body: { open: true } })
   })
 
-  it("tries again later if it could not be recorded", async () => {
-    vi.mocked(api).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({})
-    const id = "65f0a1b2c3d4e5f6a7b8c9d2"
-    expect(await markSeen(id)).toBeNull()
-    await markSeen(id)
-    expect(api).toHaveBeenCalledTimes(2)
+  it("leaves the board working if it could not be recorded", async () => {
+    vi.mocked(api).mockRejectedValueOnce(new Error("offline"))
+    expect(await markSeen("65f0a1b2c3d4e5f6a7b8c9d2")).toBeNull()
+  })
+})
+
+describe("QueueCard on screen", () => {
+  it("showing a card marks nothing: only opening the order does", async () => {
+    // A browser that reports the card as visible straight away.
+    const observers: IntersectionObserverCallback[] = []
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(cb: IntersectionObserverCallback) { observers.push(cb) }
+      observe() {}
+      disconnect() {}
+    })
+    card()
+    await new Promise((r) => setTimeout(r, 1_200))
+    expect(api).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })

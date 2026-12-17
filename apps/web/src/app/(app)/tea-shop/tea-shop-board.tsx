@@ -112,7 +112,7 @@ function Board() {
   const open = (r: TeaRequest) => {
     setDetail(r)
     if (isShop && (!r.seenAt || r.status === "PENDING")) {
-      void markSeen(r.id, false, true).then((order) => order && setDetail((d) => (d?.id === order.id ? order : d)))
+      void markSeen(r.id).then((order) => order && setDetail((d) => (d?.id === order.id ? order : d)))
     }
   }
 
@@ -149,7 +149,7 @@ function Board() {
     if (!linked) return
     let live = true
     // Someone who is not the tea shop (an administrator) just reads the order.
-    void (isShop ? markSeen(linked, true, true) : Promise.resolve(null))
+    void (isShop ? markSeen(linked) : Promise.resolve(null))
       // If the seen mark could not be saved, still show the order.
       .then((order) => order ?? api<TeaRequest>(`/tea-requests/${linked}`).catch(() => null))
       .then((order) => live && setLinkedOrder(order))

@@ -1,8 +1,8 @@
 "use client"
 
-import { countsAsTeaShop, scheduleState } from "@spera-tea/shared"
+import { scheduleState } from "@spera-tea/shared"
 import { Loader2, MessageSquareText, BellRing, type LucideIcon, PackageCheck } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
@@ -48,54 +48,18 @@ export function ago(iso: string, now: number, t: Dictionary = dictionaries.en, l
   return hours < 24 ? t.time.hoursMinutesAgo(hours, minutes % 60) : formatDate(new Date(iso), locale ?? "en-GB")
 }
 
-/** Orders already reported as seen from this tab, so each is sent once. */
-const reportedSeen = new Set<string>()
-
 /**
- * Records that the tea shop has seen an order (docs/order-seen.md). Once per order per tab unless `force`;
- * returns the order, or null if it could not be recorded (the board still works without it).
- * `open`: a tea maker opened the order itself, so the server also accepts it if it is still waiting (the
- * requester sees "Done"). Always sent; the server makes repeats harmless.
+ * The tea shop opened an order (a tap on its card, or the phone notification): the server records it as
+ * Seen and accepts it if it is still waiting, so the requester sees "Done" (docs/order-seen.md). Showing the
+ * board alone marks nothing. Returns the order, or null if it could not be recorded (the board still works).
+ * `open: true` is sent for servers from before Seen and Done went together.
  */
-export async function markSeen(id: string, force = false, open = false): Promise<TeaRequest | null> {
-  if (reportedSeen.has(id) && !force && !open) return null
-  reportedSeen.add(id)
+export async function markSeen(id: string): Promise<TeaRequest | null> {
   try {
-    return await api<TeaRequest>(`/tea-requests/${id}/seen`, { method: "POST", ...(open ? { body: { open: true } } : {}) })
+    return await api<TeaRequest>(`/tea-requests/${id}/seen`, { method: "POST", body: { open: true } })
   } catch {
-    reportedSeen.delete(id)
     return null
   }
-}
-
-/** How long an unseen card must stay on screen before it counts as seen. */
-export const SEEN_AFTER_MS = 1_000
-
-/**
- * Marks an open, unseen order as seen once its card has been on screen for a moment while the page is in
- * front. Browsers without IntersectionObserver skip this; opening or acting on the order still counts.
- */
-function useSeenOnScreen(ref: React.RefObject<HTMLElement | null>, r: TeaRequest, counts: boolean) {
-  const unseen = counts && !r.seenAt && ["PENDING", "ACCEPTED", "PREPARING", "READY"].includes(r.status)
-  useEffect(() => {
-    const el = ref.current
-    if (!unseen || !el || typeof IntersectionObserver === "undefined") return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        clearTimeout(timer)
-        if (entry?.isIntersecting && document.visibilityState === "visible") {
-          timer = setTimeout(() => void markSeen(r.id), SEEN_AFTER_MS)
-        }
-      },
-      { threshold: 0.6 },
-    )
-    observer.observe(el)
-    return () => {
-      clearTimeout(timer)
-      observer.disconnect()
-    }
-  }, [ref, r.id, unseen])
 }
 
 export async function moveRequest(r: TeaRequest, to: RequestStatus, reason?: string) {
@@ -126,9 +90,6 @@ export function QueueCard({
   const { t, localized, locale } = useI18n()
   const [saving, setSaving] = useState(false)
   const busy = saving || moving
-  const ref = useRef<HTMLElement>(null)
-  // Only the tea shop's own sighting counts; an administrator looking at the board changes nothing.
-  useSeenOnScreen(ref, r, countsAsTeaShop({ has: can }))
   const next = NEXT[r.status]
   // An ASAP order waiting over 10 minutes is flagged; a timed one is flagged as its time comes instead.
   const waitingLong = !r.scheduledFor && r.status === "PENDING" && now - new Date(r.createdAt).getTime() > 10 * 60_000
@@ -154,7 +115,6 @@ export function QueueCard({
 
   return (
     <article
-      ref={ref}
       id={`order-${r.id}`}
       aria-labelledby={`req-${r.id}`}
       aria-busy={busy || undefined}

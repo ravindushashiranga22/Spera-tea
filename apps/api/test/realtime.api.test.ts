@@ -107,8 +107,9 @@ describe('socket authentication', () => {
 });
 
 describe('live request events', () => {
-  it("the employee's screen hears at once when the tea shop sees the order; nobody else's does", async () => {
+  it("the employee's screen hears at once when the tea shop sees an already-accepted order; nobody else's does", async () => {
     const maker = await login(['Tea Maker / Shop Operator']);
+    const admin = await login(['Admin']);
     const emp = await login(['Software Engineer']);
     const other = await login(['QA Engineer']);
     const sEmp = socketFor(emp.cookie);
@@ -116,6 +117,8 @@ describe('live request events', () => {
     await Promise.all([connected(sEmp), connected(sOther)]);
     const created = await order(emp);
     expect(created.status).toBe(201);
+    // Accepted by an administrator (no receipt); a waiting order seen by the shop is accepted instead (next test).
+    await admin.send('patch', `/tea-requests/${created.body.id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
     const empGot = record(sEmp, REALTIME_EVENTS.requestSeen);
     const otherGot = record(sOther, REALTIME_EVENTS.requestSeen);
 
@@ -128,7 +131,7 @@ describe('live request events', () => {
 
     expect(empGot).toHaveLength(1);
     const ev = empGot[0]!.payload as TeaRequestEvent;
-    expect(ev).toMatchObject({ requestId: created.body.id, status: 'PENDING', seenAt: seen.body.seenAt });
+    expect(ev).toMatchObject({ requestId: created.body.id, status: 'ACCEPTED', seenAt: seen.body.seenAt });
     expect(Object.keys(ev).sort()).toEqual(['at', 'eventId', 'requestId', 'requestNo', 'scheduledFor', 'seenAt', 'status', 'version']);
     expect(otherGot).toEqual([]);
   });

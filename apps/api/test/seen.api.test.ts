@@ -33,7 +33,7 @@ async function employeeWithOrder() {
 }
 
 describe('POST /api/tea-requests/:id/seen', () => {
-  it('starts unseen, and the first tea maker to see it is recorded for the employee to see', async () => {
+  it('starts unseen; the first tea maker to see it is recorded, and Seen always comes with Done', async () => {
     const { agent, id } = await employeeWithOrder();
     expect((await agent.get(`/api/tea-requests/${id}`)).body.seenAt).toBeNull();
 
@@ -41,10 +41,10 @@ describe('POST /api/tea-requests/:id/seen', () => {
     expect(res.status).toBe(200);
     expect(res.body.seenAt).toEqual(expect.any(String));
     expect(res.body.seenBy).toMatchObject({ id: makerId });
-    expect(res.body.status).toBe('PENDING');
+    expect(res.body.status).toBe('ACCEPTED');
 
     const mine = await agent.get(`/api/tea-requests/${id}`);
-    expect(mine.body.seenAt).toBe(res.body.seenAt);
+    expect(mine.body).toMatchObject({ seenAt: res.body.seenAt, status: 'ACCEPTED' });
   });
 
   it('keeps the first sighting when it is seen again or by someone else', async () => {
@@ -118,14 +118,13 @@ describe('POST /api/tea-requests/:id/seen with open (the requester sees "Done")'
     expect(notes.body.items.some((n: { requestId: string; status: string }) => n.requestId === id && n.status === 'DELIVERED')).toBe(true);
   });
 
-  it('accepts an order that was already seen on the board, keeping the first sighting', async () => {
+  it('an order accepted without a receipt (by an administrator) gets one when the tea shop sees it', async () => {
+    const admin = await signIn(app, await createUser(deps, { roles: ['Admin'] }));
     const { id } = await employeeWithOrder();
-    const shown = await send(maker, 'post', `/api/tea-requests/${id}/seen`);
-    expect(shown.body.status).toBe('PENDING');
-    const opened = await send(otherMaker, 'post', `/api/tea-requests/${id}/seen`, { open: true });
-    expect(opened.body.status).toBe('ACCEPTED');
-    expect(opened.body.seenAt).toBe(shown.body.seenAt);
-    expect(opened.body.seenBy).toMatchObject({ id: makerId });
+    await send(admin, 'patch', `/api/tea-requests/${id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
+    const seen = await send(maker, 'post', `/api/tea-requests/${id}/seen`);
+    expect(seen.body).toMatchObject({ status: 'ACCEPTED', seenBy: { id: makerId } });
+    expect(seen.body.statusHistory.filter((h: { to: string }) => h.to === 'ACCEPTED')).toHaveLength(1);
   });
 
   it('two tea makers opening at once: one accepts, neither gets an error', async () => {
@@ -153,19 +152,18 @@ describe('POST /api/tea-requests/:id/seen with open (the requester sees "Done")'
     expect(res.body).toMatchObject({ status: 'CANCELLED', seenAt: null });
   });
 
-  it('only marks it seen for someone who may see orders but not accept them', async () => {
+  it('someone who may see orders but not accept them leaves no receipt (never Seen next to Waiting)', async () => {
     const role = await Role.create({ name: 'Queue Viewer', permissionCodes: ['MANAGE_TEA_REQUESTS', 'VIEW_ALL_REQUESTS'] });
     const viewer = await signIn(app, await createUser(deps, { roles: [role.name] }));
     const { id } = await employeeWithOrder();
     const res = await send(viewer, 'post', `/api/tea-requests/${id}/seen`, { open: true });
     expect(res.status).toBe(200);
-    expect(res.body.status).toBe('PENDING');
-    expect(res.body.seenAt).toEqual(expect.any(String));
+    expect(res.body).toMatchObject({ status: 'PENDING', seenAt: null });
   });
 
-  it('without open, the card shown on the board only marks it seen', async () => {
+  it('with or without open (older pages send it), a waiting order seen by the tea shop is Done', async () => {
     const { id } = await employeeWithOrder();
-    expect((await send(maker, 'post', `/api/tea-requests/${id}/seen`, {})).body.status).toBe('PENDING');
+    expect((await send(maker, 'post', `/api/tea-requests/${id}/seen`, {})).body.status).toBe('ACCEPTED');
   });
 
   it('rejects unknown fields', async () => {

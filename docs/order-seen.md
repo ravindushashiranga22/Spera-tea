@@ -54,11 +54,12 @@ Reports keep working, but the "ready" count and "time to ready" stay empty for o
 Accepted, because they skip that step.
 
 A Waiting order is accepted when a tea maker **opens it**: from the phone notification, from the in-app bell, or
-by tapping it on the board (`POST /tea-requests/:id/seen` with `{"open": true}`). The card merely being on screen
-on the board marks it Seen but leaves it Waiting, so a board left open never accepts orders nobody looked at.
+by tapping its card on the board (`POST /tea-requests/:id/seen`). **Seen and Done always go together**: the
+employee never sees *Seen by the tea shop* next to *Waiting*. A card merely being on screen, or the board loading,
+marks nothing, so a board left open never touches orders nobody opened.
 
 - It is the normal Accept step: it needs the `ACCEPT_TEA_REQUEST` permission (checked on the server; someone
-  without it only marks the order seen), it is recorded in the history as accepted by that tea maker, and the
+  without it leaves no receipt at all), it is recorded in the history as accepted by that tea maker, and the
   employee gets the usual "accepted" notification and live update.
 - Repeats are harmless. If two tea makers open it at once, or it was accepted, rejected or cancelled a moment
   before, the order keeps the state it has; nothing errors and nothing is recorded twice.
@@ -89,9 +90,14 @@ The first of these, while the order is still open (Waiting, Accepted, Preparing 
 
 - the tea maker opens it from the phone notification, or from the in-app bell;
 - the tea maker opens its details on the board;
-- its card is on screen on the tea shop board for about a second while the page is in front (a phone in a
-  pocket or a background tab does not count);
 - the tea maker moves it on (Mark delivered).
+
+A waiting order is accepted in the same step (see above). An order already accepted without a receipt (for
+example by an administrator) just gets the receipt.
+
+**Orders seen before this rule** (such as an order showing *Seen by the tea shop* but still *Waiting*) are not
+changed in the database. They stay in **Incoming**; the tea shop opening them makes them Done, keeping the
+original Seen time.
 
 Only the first sighting is kept (`seenAt`, `seenBy`). Seeing it again, or by another tea maker, changes nothing
 and sends nothing. A cancelled or finished order is never marked.
@@ -120,7 +126,7 @@ accepted before this feature existed have no receipt, so they show nothing rathe
 | Teaser push, order link | `apps/api/src/services/push.ts` → `sendNewRequestInBackground` |
 | Live event `teaRequest.seen` | `packages/shared/src/realtime.ts`; the web app treats it like any request event |
 | Tap → open the order | `apps/web/public/sw.js` (unchanged path handling), `app/(app)/tea-shop/tea-shop-board.tsx` |
-| Seen on screen, one-tap moves | `apps/web/src/components/tea/queue-card.tsx`, `tea-shop-board.tsx` |
+| Open → Seen and Done, one-tap moves | `apps/web/src/components/tea/queue-card.tsx`, `tea-shop-board.tsx` |
 | Employee receipt | `SeenReceipt` in `apps/web/src/components/tea/request-status.tsx` |
 
 The in-app bell and its pop-up, which only signed-in tea makers see, keep the full text ("New request #1002 ·
