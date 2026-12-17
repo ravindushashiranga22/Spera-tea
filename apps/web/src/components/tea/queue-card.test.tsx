@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PermissionCode } from "@spera-tea/shared"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { canFrom, teaRequest } from "@/test/fixtures"
 
@@ -13,7 +13,7 @@ const { api } = await import("@/lib/api")
 const { QueueCard, markSeen } = await import("./queue-card")
 
 const QUEUE: PermissionCode[] = ["MANAGE_TEA_REQUESTS", "ACCEPT_TEA_REQUEST", "REJECT_TEA_REQUEST", "UPDATE_REQUEST_STATUS"]
-const card = (r = teaRequest(), handlers = { onChanged: vi.fn(), onOpen: vi.fn() }) => {
+const card = (r = teaRequest(), handlers = { onOpen: vi.fn() }) => {
   render(<QueueCard request={r} now={Date.now()} {...handlers} />)
   return handlers
 }
@@ -32,11 +32,10 @@ describe("QueueCard", () => {
     expect(screen.getByText("Less sugar, room 4")).toBeTruthy()
   })
 
-  it("a waiting order has no Accept or Reject, even for someone allowed both", () => {
-    card()
-    expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull()
-    expect(screen.queryByRole("button", { name: /Reject/ })).toBeNull()
-    // The order's name is the only button: opening it accepts it (docs/order-seen.md).
+  it.each(["PENDING", "ACCEPTED", "READY"] as const)("a %s order has no buttons, even for someone allowed every step", (status) => {
+    card(teaRequest({ status }))
+    for (const name of [/Accept/, /Reject/, /Mark delivered/, /Mark ready/]) expect(screen.queryByRole("button", { name })).toBeNull()
+    // The order's name is the only button: opening it finishes it (docs/order-seen.md).
     expect(screen.getAllByRole("button")).toHaveLength(1)
   })
 
@@ -44,56 +43,6 @@ describe("QueueCard", () => {
     const h = card()
     fireEvent.click(screen.getByRole("button", { name: /#1001 · Nimal Perera/ }))
     expect(h.onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: teaRequest().id }))
-  })
-
-  it("offers only the actions the user's permissions allow", () => {
-    held.current = ["MANAGE_TEA_REQUESTS"]
-    card(teaRequest({ status: "ACCEPTED" }))
-    expect(screen.queryByRole("button", { name: "Mark delivered" })).toBeNull()
-  })
-
-  it("delivers an accepted order in one tap (two-column board)", () => {
-    const onMove = vi.fn()
-    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
-    expect(screen.queryByRole("button", { name: "Start preparing" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Mark delivered" }))
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ status: "ACCEPTED" }), "DELIVERED")
-  })
-
-  it("shows the next step for each status", () => {
-    card(teaRequest({ status: "READY" }))
-    expect(screen.getByRole("button", { name: "Mark delivered" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull()
-  })
-
-  it("sends the status it was showing, so a stale card cannot overwrite a newer change", async () => {
-    vi.mocked(api).mockResolvedValue({})
-    const h = card(teaRequest({ status: "ACCEPTED" }))
-    fireEvent.click(screen.getByRole("button", { name: "Mark delivered" }))
-    await waitFor(() => expect(h.onChanged).toHaveBeenCalled())
-    expect(api).toHaveBeenCalledWith(`/tea-requests/${teaRequest().id}/status`, {
-      method: "PATCH",
-      body: { status: "DELIVERED", expectedStatus: "ACCEPTED" },
-    })
-  })
-})
-
-describe("QueueCard on the board", () => {
-  it("hands the move to the board at once instead of waiting for the server", () => {
-    const onMove = vi.fn()
-    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
-    fireEvent.click(screen.getByRole("button", { name: "Mark delivered" }))
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: teaRequest().id }), "DELIVERED")
-    expect(api).not.toHaveBeenCalled()
-  })
-
-  it("cannot be tapped again while its move is being saved", () => {
-    const onMove = vi.fn()
-    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onOpen={vi.fn()} onMove={onMove} moving />)
-    const deliver = screen.getByRole("button", { name: "Mark delivered" }) as HTMLButtonElement
-    expect(deliver.disabled).toBe(true)
-    fireEvent.click(deliver)
-    expect(onMove).not.toHaveBeenCalled()
   })
 })
 

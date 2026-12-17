@@ -4,7 +4,7 @@ import type { RequestStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useDates } from "@/i18n/format"
 import { useI18n, useT } from "@/i18n/provider"
-import type { LocalizedExtras } from "@spera-tea/shared"
+import { type LocalizedExtras, displayStatus } from "@spera-tea/shared"
 
 
 const STATUS_TONE: Record<RequestStatus, string> = {
@@ -18,18 +18,19 @@ const STATUS_TONE: Record<RequestStatus, string> = {
 }
 
 /**
- * The name of a status. `asRequester`: the employee's own view, where an accepted order reads "Done" – the
- * tea shop has opened it (docs/order-seen.md). The tea shop keeps "Accepted".
+ * The name of a status, the same for everyone. Accepted is the end of an order; older orders that went on to
+ * Preparing, Ready or Delivered read as Accepted too (docs/order-seen.md). `asRequester` on the components below
+ * is kept for callers and no longer changes the wording.
  */
-export function useStatusLabel(asRequester = false) {
+export function useStatusLabel() {
   const t = useT()
-  return (status: RequestStatus) => (asRequester && status === "ACCEPTED" ? t.status.done : t.status[status])
+  return (status: RequestStatus) => t.status[displayStatus(status)]
 }
 
-export function RequestStatusBadge({ status, asRequester = false }: { status: RequestStatus; asRequester?: boolean }) {
-  const label = useStatusLabel(asRequester)
+export function RequestStatusBadge({ status }: { status: RequestStatus; asRequester?: boolean }) {
+  const label = useStatusLabel()
   return (
-    <Badge variant="outline" className={cn("font-medium", STATUS_TONE[status])}>
+    <Badge variant="outline" className={cn("font-medium", STATUS_TONE[displayStatus(status)])}>
       {label(status)}
     </Badge>
   )
@@ -64,21 +65,22 @@ export function SeenReceipt({ request: r, className }: { request: { status: Requ
   )
 }
 
-/** Waiting → Accepted ("Done" for the employee) → Delivered. Older orders still preparing or ready sit on the middle step. */
-const FLOW: RequestStatus[] = ["PENDING", "ACCEPTED", "DELIVERED"]
-const STEP_OF: Partial<Record<RequestStatus, number>> = { PENDING: 0, ACCEPTED: 1, PREPARING: 1, READY: 1, DELIVERED: 2 }
+/** Waiting → Accepted: the tea shop opening an order accepts it, and that is its end (docs/order-seen.md). */
+const FLOW: RequestStatus[] = ["PENDING", "ACCEPTED"]
 
 /** Progress along the happy path. Not shown for rejected or cancelled requests. */
-export function RequestProgress({ status, asRequester = false }: { status: RequestStatus; asRequester?: boolean }) {
+export function RequestProgress({ status }: { status: RequestStatus; asRequester?: boolean }) {
   const t = useT()
-  const label = useStatusLabel(asRequester)
-  const current = STEP_OF[status] ?? -1
+  const label = useStatusLabel()
+  const shown = displayStatus(status)
+  const current = FLOW.indexOf(shown)
   if (current < 0) return null
+  const finished = current === FLOW.length - 1
   return (
     <ol className="flex items-center gap-1" aria-label={t.status.progress(label(status))}>
       {FLOW.map((step, i) => {
-        const done = i < current || status === "DELIVERED"
-        const active = i === current && status !== "DELIVERED"
+        const done = i < current || finished
+        const active = i === current && !finished
         return (
           <li key={step} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={active ? "step" : undefined}>
             <span

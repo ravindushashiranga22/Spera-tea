@@ -1,5 +1,6 @@
 import {
   MAX_REPORT_BUCKETS,
+  SERVED_STATUSES,
   type DepartmentReportRow,
   type EmployeeReportRow,
   type ItemReportRow,
@@ -36,6 +37,11 @@ function requestMatch(q: Range): Record<string, unknown> {
 
 const countIf = (cond: unknown) => ({ $sum: { $cond: [cond, 1, 0] } });
 const isStatus = (s: string) => ({ $eq: ['$status', s] });
+/**
+ * Accepted is the end of an order (docs/order-seen.md), so it counts as served, with older orders that went on to
+ * Preparing, Ready or Delivered. The report fields keep their names (`delivered`, `cupsDelivered`).
+ */
+const isServed = { $in: ['$status', [...SERVED_STATUSES]] };
 const cups = { $sum: '$items.quantity' };
 /** Time of the first status-history entry moving to `status`, or null. */
 const reachedAt = (status: string) => ({
@@ -68,12 +74,13 @@ export async function reportSummary(q: Range): Promise<ReportSummary> {
           _id: null,
           total: { $sum: 1 },
           pending: countIf(isStatus('PENDING')),
-          inProgress: countIf({ $in: ['$status', ['ACCEPTED', 'PREPARING']] }),
-          ready: countIf(isStatus('READY')),
-          delivered: countIf(isStatus('DELIVERED')),
+          // Nothing stays in progress or ready any more: Accepted ends an order.
+          inProgress: { $sum: 0 },
+          ready: { $sum: 0 },
+          delivered: countIf(isServed),
           rejected: countIf(isStatus('REJECTED')),
           cancelled: countIf(isStatus('CANCELLED')),
-          cupsDelivered: { $sum: { $cond: [isStatus('DELIVERED'), '$cups', 0] } },
+          cupsDelivered: { $sum: { $cond: [isServed, '$cups', 0] } },
           // $avg ignores nulls, so requests never accepted/delivered do not count.
           avgSecondsToAccept: { $avg: '$toAccept' },
           avgSecondsToDeliver: { $avg: '$toDeliver' },
@@ -170,7 +177,7 @@ export async function reportTimeseries(q: {
       $group: {
         _id: { $dateToString: { date: '$createdAt', format: FORMATS[q.granularity], timezone: q.tz } },
         total: { $sum: 1 },
-        delivered: countIf(isStatus('DELIVERED')),
+        delivered: countIf(isServed),
         rejected: countIf(isStatus('REJECTED')),
         cancelled: countIf(isStatus('CANCELLED')),
       },
@@ -196,7 +203,7 @@ export async function reportItems(q: Range): Promise<ItemReportRow[]> {
         name: { $first: '$items.name' },
         requests: { $sum: 1 },
         cupsOrdered: { $sum: '$items.quantity' },
-        cupsDelivered: { $sum: { $cond: [isStatus('DELIVERED'), '$items.quantity', 0] } },
+        cupsDelivered: { $sum: { $cond: [isServed, '$items.quantity', 0] } },
       },
     },
     // Current name if the item still exists (it may have been renamed since).
@@ -238,10 +245,10 @@ export async function reportEmployees(
               employeeId: { $first: '$requester.employeeId' },
               departmentName: { $first: '$requester.departmentName' },
               requests: { $sum: 1 },
-              delivered: countIf(isStatus('DELIVERED')),
+              delivered: countIf(isServed),
               rejected: countIf(isStatus('REJECTED')),
               cancelled: countIf(isStatus('CANCELLED')),
-              cupsDelivered: { $sum: { $cond: [isStatus('DELIVERED'), '$cups', 0] } },
+              cupsDelivered: { $sum: { $cond: [isServed, '$cups', 0] } },
             },
           },
           { $sort: { requests: -1, fullName: 1, _id: 1 } },
@@ -253,8 +260,8 @@ export async function reportEmployees(
               _id: '$requester.departmentId',
               name: { $first: '$requester.departmentName' },
               requests: { $sum: 1 },
-              delivered: countIf(isStatus('DELIVERED')),
-              cupsDelivered: { $sum: { $cond: [isStatus('DELIVERED'), '$cups', 0] } },
+              delivered: countIf(isServed),
+              cupsDelivered: { $sum: { $cond: [isServed, '$cups', 0] } },
             },
           },
           { $sort: { requests: -1, name: 1, _id: 1 } },

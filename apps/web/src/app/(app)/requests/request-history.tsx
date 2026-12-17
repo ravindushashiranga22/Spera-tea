@@ -23,8 +23,7 @@ import { useT } from "@/i18n/provider"
 const ALL = "all"
 const filters = (t: Dictionary): { value: string; label: string }[] => [
   { value: ALL, label: t.tea.allStatuses },
-  { value: "PENDING,ACCEPTED,PREPARING,READY", label: t.tea.inProgress },
-  ...(["DELIVERED", "REJECTED", "CANCELLED"] as RequestStatus[]).map((s) => ({ value: s, label: t.status[s] })),
+  ...(["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"] as RequestStatus[]).map((s) => ({ value: s, label: t.status[s] })),
 ]
 
 export function RequestHistory() {

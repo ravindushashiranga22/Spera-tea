@@ -45,28 +45,21 @@ beforeAll(async () => {
 });
 
 describe('preparation workflow', () => {
-  it('runs PENDING → ACCEPTED → PREPARING → READY → DELIVERED and records every step', async () => {
+  it('runs PENDING → ACCEPTED, which ends the order, and records the step', async () => {
     const { emp, req } = await placed();
     const accepted = await move(makerA, req.id, 'ACCEPTED', 'PENDING');
     expect(accepted.status).toBe(200);
     expect(accepted.body).toMatchObject({ status: 'ACCEPTED', assignedTo: { id: makerAId } });
-    expect((await move(makerA, req.id, 'PREPARING', 'ACCEPTED')).status).toBe(200);
-    expect((await move(makerA, req.id, 'READY', 'PREPARING')).status).toBe(200);
-    const delivered = await move(makerA, req.id, 'DELIVERED', 'READY');
-    expect(delivered.status).toBe(200);
-    expect(delivered.body.completedAt).toBeTruthy();
+    expect(accepted.body.completedAt).toBeTruthy();
 
     const seen = await emp.agent.get(`/api/tea-requests/${req.id}`);
-    expect(seen.body.status).toBe('DELIVERED');
+    expect(seen.body.status).toBe('ACCEPTED');
     expect(seen.body.canCancel).toBe(false);
     expect(seen.body.statusHistory.map((h: { from: string | null; to: string }) => `${h.from}>${h.to}`)).toEqual([
       'null>PENDING',
       'PENDING>ACCEPTED',
-      'ACCEPTED>PREPARING',
-      'PREPARING>READY',
-      'READY>DELIVERED',
     ]);
-    expect(seen.body.statusHistory.slice(1).every((h: { by: { id: string } }) => h.by.id === makerAId)).toBe(true);
+    expect(seen.body.statusHistory[1].by.id).toBe(makerAId);
   });
 
   it('rejecting needs a reason, which the employee then sees', async () => {
@@ -89,25 +82,34 @@ describe('preparation workflow', () => {
     ['skip to READY', 'PENDING', 'READY'],
     ['skip to DELIVERED', 'PENDING', 'DELIVERED'],
     ['prepare before accepting', 'PENDING', 'PREPARING'],
-  ])('refuses to %s', async (_n, from, to) => {
+  ])('refuses to %s (those steps no longer exist, so the request itself is invalid)', async (_n, from, to) => {
     const { req } = await placed();
     const res = await move(makerA, req.id, to, from);
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('INVALID_STATUS_TRANSITION');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
     expect((await TeaRequest.findById(req.id).lean())!.status).toBe('PENDING');
   });
 
-  it('cannot go backwards, reject an accepted request, or change a finished one', async () => {
+  it('cannot go backwards, reject an accepted request, or move it to the removed Preparing, Ready or Delivered steps', async () => {
     const { req } = await placed();
     await move(makerA, req.id, 'ACCEPTED', 'PENDING');
     expect((await move(makerA, req.id, 'REJECTED', 'ACCEPTED', 'too late')).body.error.code).toBe('INVALID_STATUS_TRANSITION');
-    await move(makerA, req.id, 'PREPARING', 'ACCEPTED');
-    expect((await move(makerA, req.id, 'ACCEPTED', 'PREPARING')).body.error.code).toBe('INVALID_STATUS_TRANSITION');
-    await move(makerA, req.id, 'READY', 'PREPARING');
-    await move(makerA, req.id, 'DELIVERED', 'READY');
-    for (const to of ['ACCEPTED', 'PREPARING', 'READY', 'REJECTED']) {
-      expect((await move(makerA, req.id, to, 'DELIVERED', 'x')).status, to).toBe(409);
+    expect((await move(makerA, req.id, 'ACCEPTED', 'ACCEPTED')).status).toBe(409);
+    for (const to of ['PREPARING', 'READY', 'DELIVERED']) {
+      const res = await move(makerA, req.id, to, 'ACCEPTED');
+      expect(res.status, to).toBe(400);
     }
+    expect((await TeaRequest.findById(req.id).lean())!.status).toBe('ACCEPTED');
+  });
+
+  it('messages about an older Delivered order call it accepted, never delivered', async () => {
+    const { emp, req } = await placed();
+    await TeaRequest.updateOne({ _id: req.id }, { $set: { status: 'DELIVERED' } });
+    const cancel = await send(emp.agent, 'patch', `/api/tea-requests/${req.id}/cancel`, {});
+    expect(cancel.status).toBe(409);
+    expect(cancel.body.error.message).toBe('This request is accepted and can no longer be cancelled.');
+    const stale = await move(makerA, req.id, 'ACCEPTED', 'PENDING');
+    expect(stale.body.error.message).toBe(`Request #${req.requestNo} is already accepted. The list has been refreshed.`);
   });
 
   it('cannot cancel through the tea shop endpoint', async () => {
@@ -134,23 +136,22 @@ describe('preparation workflow', () => {
     expect(doc.statusHistory.filter((h) => h.to === 'ACCEPTED')).toHaveLength(1);
   });
 
-  it('another tea maker can take over an accepted request; the history shows who did what', async () => {
+  it('once accepted, another tea maker cannot take it over; the history shows who accepted it', async () => {
     const { req } = await placed();
     await move(makerA, req.id, 'ACCEPTED', 'PENDING');
-    const res = await move(makerB, req.id, 'PREPARING', 'ACCEPTED');
-    expect(res.status).toBe(200);
-    expect(res.body.assignedTo.id).toBe(makerAId);
-    expect(res.body.statusHistory.at(-1).by.id).toBe(makerBId);
+    expect((await move(makerB, req.id, 'ACCEPTED', 'PENDING')).status).toBe(409);
+    const doc = await makerB.get(`/api/tea-requests/${req.id}`);
+    expect(doc.body.assignedTo.id).toBe(makerAId);
+    expect(doc.body.statusHistory.at(-1).by.id).toBe(makerAId);
+    expect(doc.body.statusHistory.some((h: { by: { id: string } }) => h.by.id === makerBId)).toBe(false);
   });
 
-  it('delivering frees the employee’s open-request slot', async () => {
+  it('accepting frees the employee’s open-request slot', async () => {
     const { emp, req } = await placed(1);
     await send(emp.agent, 'post', '/api/tea-requests', { items: [{ teaItemId: plainTea, quantity: 2 }] });
     const blocked = await send(emp.agent, 'post', '/api/tea-requests', { items: [{ teaItemId: plainTea, quantity: 3 }] });
     expect(blocked.body.error.code).toBe('OPEN_REQUEST_LIMIT');
-    for (const [to, from] of [['ACCEPTED', 'PENDING'], ['PREPARING', 'ACCEPTED'], ['READY', 'PREPARING'], ['DELIVERED', 'READY']]) {
-      expect((await move(makerA, req.id, to!, from!)).status).toBe(200);
-    }
+    expect((await move(makerA, req.id, 'ACCEPTED', 'PENDING')).status).toBe(200);
     expect((await send(emp.agent, 'post', '/api/tea-requests', { items: [{ teaItemId: plainTea, quantity: 3 }] })).status).toBe(201);
   });
 });
@@ -175,13 +176,13 @@ describe('who may run the queue', () => {
     const r1 = await placed();
     expect((await move(agent, r1.req.id, 'REJECTED', 'PENDING', 'no')).status).toBe(403);
     expect((await move(agent, r1.req.id, 'ACCEPTED', 'PENDING')).status).toBe(200);
-    expect((await move(agent, r1.req.id, 'PREPARING', 'ACCEPTED')).status).toBe(403);
 
     // Granting the permission later works immediately, with no code change.
     await send(admin, 'put', `/api/roles/${role.body.id}/permissions`, {
-      permissionCodes: ['MANAGE_TEA_REQUESTS', 'VIEW_ALL_REQUESTS', 'ACCEPT_TEA_REQUEST', 'UPDATE_REQUEST_STATUS'],
+      permissionCodes: ['MANAGE_TEA_REQUESTS', 'VIEW_ALL_REQUESTS', 'ACCEPT_TEA_REQUEST', 'REJECT_TEA_REQUEST'],
     });
-    expect((await move(agent, r1.req.id, 'PREPARING', 'ACCEPTED')).status).toBe(200);
+    const r2 = await placed();
+    expect((await move(agent, r2.req.id, 'REJECTED', 'PENDING', 'no milk today')).status).toBe(200);
   });
 
   it('step permissions alone are not enough without access to the queue', async () => {

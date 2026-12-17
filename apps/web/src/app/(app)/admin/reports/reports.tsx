@@ -166,13 +166,12 @@ function ReportsView() {
       {!validRange && <p className="text-sm text-destructive">{t.reports.badRange}</p>}
 
       {summary.error && <ErrorState message={summary.error.message} onRetry={summary.reload} />}
-      <section aria-label={t.reports.totals} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section aria-label={t.reports.totals} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatTile label={t.reports.requests} value={s?.requests.total} />
         <StatTile label={t.reports.delivered} value={s?.requests.delivered} />
         <StatTile label={t.reports.cupsDelivered} value={s?.cupsDelivered} />
         <StatTile label={t.reports.rejected} value={s?.requests.rejected} hint={s && t.reports.cancelledCount(s.requests.cancelled)} />
         <StatTile label={t.reports.avgAccept} value={s ? formatDuration(s.avgSecondsToAccept, t) : undefined} />
-        <StatTile label={t.reports.avgDeliver} value={s ? formatDuration(s.avgSecondsToDeliver, t) : undefined} />
       </section>
 
       <div className="rounded-xl border p-4">
@@ -223,10 +222,9 @@ function ReportsView() {
           loading={!makers.data}
           error={makers.error?.message}
           empty={t.reports.noHandled}
-          head={[t.reports.teaMaker, t.reports.accepted, t.reports.rejected, t.reports.delivered, t.reports.avgPrep]}
-          rightAlign={[4]}
-          rows={(makers.data ?? []).map((r) => [r.fullName, r.accepted, r.rejected, r.delivered, formatDuration(r.avgSecondsToReady, t)])}
-          onCsv={() => downloadCsv(`tea-makers_${period}.csv`, [t.reports.teaMaker, t.reports.accepted, t.reports.rejected, t.reports.delivered, t.reports.avgPrepSeconds], (makers.data ?? []).map((r) => [r.fullName, r.accepted, r.rejected, r.delivered, r.avgSecondsToReady ?? ""]))}
+          head={[t.reports.teaMaker, t.reports.accepted, t.reports.rejected]}
+          rows={(makers.data ?? []).map((r) => [r.fullName, r.accepted, r.rejected])}
+          onCsv={() => downloadCsv(`tea-makers_${period}.csv`, [t.reports.teaMaker, t.reports.accepted, t.reports.rejected], (makers.data ?? []).map((r) => [r.fullName, r.accepted, r.rejected]))}
         />
       </div>
     </>

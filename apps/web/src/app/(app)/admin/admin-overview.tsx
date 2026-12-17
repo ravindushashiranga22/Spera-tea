@@ -72,14 +72,13 @@ function Overview() {
       <section aria-label={tr.overview.allTime} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatTile icon={Users} label={tr.overview.employees} value={s?.employees.total} hint={s && tr.overview.activeCount(s.employees.active)} />
         <StatTile icon={ClipboardList} label={tr.overview.teaRequests} value={s?.requests.total} hint={td && tr.overview.todayCount(td.requests.total)} />
-        <StatTile icon={Clock} label={tr.overview.openNow} value={open} hint={s && tr.overview.waitingReady(s.requests.pending, s.requests.ready)} />
+        <StatTile icon={Clock} label={tr.overview.openNow} value={open} />
         <StatTile icon={CheckCircle2} label={tr.overview.completed} value={s?.requests.delivered} hint={s && tr.overview.cupsDelivered(s.cupsDelivered)} />
         <StatTile icon={XCircle} label={tr.overview.rejected} value={s?.requests.rejected} hint={s && tr.overview.cancelledByEmployees(s.requests.cancelled)} />
       </section>
 
       <section aria-label={tr.overview.serviceTimes} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <StatTile label={tr.overview.avgAccept} value={td ? formatDuration(td.avgSecondsToAccept, tr) : undefined} />
-        <StatTile label={tr.overview.avgDeliver} value={td ? formatDuration(td.avgSecondsToDeliver, tr) : undefined} />
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

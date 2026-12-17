@@ -216,7 +216,7 @@ describe('POST /api/notifications/push/unsubscribe', () => {
 describe('order updates on the phone', () => {
   const waitForSends = (n: number) => vi.waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(n), { timeout: 3000 });
 
-  it('sends every status change to all of the requester\'s devices', async () => {
+  it('sends the status change to all of the requester\'s devices, and nothing after Accepted', async () => {
     enablePush();
     const u = await employee();
     const phone = subscription();
@@ -233,20 +233,11 @@ describe('order updates on the phone', () => {
     expect(sent[0]!.options).toMatchObject({ urgency: 'normal', topic: `r${id}` });
     expect(sent.find((s) => s.target.endpoint === phone.endpoint)!.target.keys).toEqual(phone.keys);
 
+    // Accepted is the end of an order: there is no Preparing, Ready or Delivered step to announce.
     sent = [];
-    await move(id, 'PREPARING', 'ACCEPTED');
-    await waitForSends(2);
-    sent = [];
-    await move(id, 'READY', 'PREPARING');
-    await waitForSends(2);
-    expect(sent[0]!.payload.title).toMatch(/^☕ Your tea is ready \(#\d+\)$/);
-    expect(sent[0]!.payload.body).toBe('1 × Plain Tea is ready.');
-    expect(sent[0]!.options.urgency).toBe('high');
-
-    sent = [];
-    await move(id, 'DELIVERED', 'READY');
-    await waitForSends(2);
-    expect(sent[0]!.payload.title).toMatch(/^🙌 Request #\d+ delivered$/);
+    await move(id, 'DELIVERED', 'ACCEPTED');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sent).toEqual([]);
   });
 
   it('includes the reason when an order is rejected', async () => {
@@ -319,10 +310,8 @@ describe('order updates on the phone', () => {
     await subscribe(u.agent, subscription());
     const id = await placeOrder(u.agent);
     await move(id, 'ACCEPTED', 'PENDING');
-    await move(id, 'PREPARING', 'ACCEPTED');
-    await move(id, 'READY', 'PREPARING');
-    await vi.waitFor(() => expect(sent.some((s) => s.payload.title.startsWith('☕'))).toBe(true), { timeout: 3000 });
-    expect(sent.find((s) => s.payload.title.startsWith('☕'))!.payload.title).toMatch(/^☕ உங்கள் தேநீர் தயார்/);
+    await vi.waitFor(() => expect(sent.some((s) => s.payload.title.startsWith('✅'))).toBe(true), { timeout: 3000 });
+    expect(sent.find((s) => s.payload.title.startsWith('✅'))!.payload.title).toMatch(/^✅ கோரிக்கை #\d+ ஏற்கப்பட்டது$/);
   });
 
   it('deletes devices the push service reports as gone (404/410) and keeps the others', async () => {

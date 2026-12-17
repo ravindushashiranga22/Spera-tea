@@ -1,34 +1,16 @@
 "use client"
 
 import { scheduleState } from "@spera-tea/shared"
-import { Loader2, MessageSquareText, BellRing, type LucideIcon, PackageCheck } from "lucide-react"
+import { MessageSquareText } from "lucide-react"
 import { useEffect, useState } from "react"
-import { toast } from "sonner"
-import { useAuth } from "@/components/auth/auth-provider"
-import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
-import type { RequestStatus, TeaRequest } from "@/lib/types"
+import type { TeaRequest } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { RequestStatusBadge } from "./request-status"
 import { ScheduleBadge } from "./schedule"
 import { type Dictionary, dictionaries } from "@/i18n/dictionaries"
 import { useI18n } from "@/i18n/provider"
-import { activeDictionary, apiErrorMessage } from "@/i18n/translate"
 import { formatDate } from "@/i18n/dates"
-
-/**
- * The one button a card may show, and the permission it needs (mirrors the API's status machine). Waiting
- * orders have none: the tea shop opens the order (a tap on the card, or the phone notification), which
- * accepts it (docs/order-seen.md). There is no Reject on the board.
- */
-type Step = { to: RequestStatus; label: "markReady" | "markDelivered"; icon: LucideIcon; permission: "UPDATE_REQUEST_STATUS" }
-const NEXT: Partial<Record<RequestStatus, Step>> = {
-  // Two-column board: accepted ("Done" for the employee) goes straight to delivered. Orders already preparing
-  // or ready keep their remaining steps.
-  ACCEPTED: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, permission: "UPDATE_REQUEST_STATUS" },
-  PREPARING: { to: "READY", label: "markReady", icon: BellRing, permission: "UPDATE_REQUEST_STATUS" },
-  READY: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, permission: "UPDATE_REQUEST_STATUS" },
-}
 
 /** Re-renders every 30 s so "5 min ago" stays current. */
 export function useNow(intervalMs = 30_000) {
@@ -62,62 +44,20 @@ export async function markSeen(id: string): Promise<TeaRequest | null> {
   }
 }
 
-export async function moveRequest(r: TeaRequest, to: RequestStatus, reason?: string) {
-  return api<TeaRequest>(`/tea-requests/${r.id}/status`, {
-    method: "PATCH",
-    body: { status: to, expectedStatus: r.status, ...(reason ? { reason } : {}) },
-  })
-}
-
-export function QueueCard({
-  request: r,
-  now,
-  onChanged,
-  onOpen,
-  onMove,
-  moving = false,
-}: {
-  request: TeaRequest
-  now: number
-  onChanged: () => void
-  onOpen: (r: TeaRequest) => void
-  /** The board moves the card at once and sends the change (optimistic); without it the card waits. */
-  onMove?: (r: TeaRequest, to: RequestStatus) => void
-  /** A move of this card is still being saved. */
-  moving?: boolean
-}) {
-  const { can } = useAuth()
+/**
+ * One order on the tea shop board. It has no buttons: tapping anywhere on it opens the order, which for the
+ * tea shop finishes it (docs/order-seen.md).
+ */
+export function QueueCard({ request: r, now, onOpen }: { request: TeaRequest; now: number; onOpen: (r: TeaRequest) => void }) {
   const { t, localized, locale } = useI18n()
-  const [saving, setSaving] = useState(false)
-  const busy = saving || moving
-  const next = NEXT[r.status]
   // An ASAP order waiting over 10 minutes is flagged; a timed one is flagged as its time comes instead.
   const waitingLong = !r.scheduledFor && r.status === "PENDING" && now - new Date(r.createdAt).getTime() > 10 * 60_000
   const due = r.scheduledFor && r.status !== "READY" ? scheduleState(r.scheduledFor, new Date(now)) : null
-
-  const advance = async () => {
-    if (!next || busy) return
-    if (onMove) {
-      onMove(r, next.to)
-      return
-    }
-    setSaving(true)
-    try {
-      await moveRequest(r, next.to)
-      toast.success(t.shop.movedTo(r.requestNo, t.status[next.to]))
-    } catch (err) {
-      toast.error(apiErrorMessage(activeDictionary(), err))
-    } finally {
-      setSaving(false)
-      onChanged()
-    }
-  }
 
   return (
     <article
       id={`order-${r.id}`}
       aria-labelledby={`req-${r.id}`}
-      aria-busy={busy || undefined}
       className={cn(
         // The whole card opens the order (its name is the button; see the stretched area below).
         "relative flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs transition-colors hover:bg-muted/40",
@@ -163,18 +103,11 @@ export function QueueCard({
         </p>
       )}
 
-      <footer className="flex flex-wrap items-center justify-between gap-2">
+      <footer className="flex flex-wrap items-center gap-2">
         <span className={cn("text-xs text-muted-foreground", waitingLong && "font-medium text-amber-700 dark:text-amber-300")}>
           {ago(r.createdAt, now, t, locale)}
           {r.assignedTo && ` · ${r.assignedTo.fullName}`}
         </span>
-        {/* Ready cards only: one full-width button on phones, above the card's tap area. */}
-        {next && can(next.permission) && (
-          <Button size="sm" className="relative z-10 w-full sm:w-auto" disabled={busy} onClick={advance}>
-            {busy ? <Loader2 className="animate-spin" aria-hidden /> : <next.icon aria-hidden />}
-            {t.shop[next.label]}
-          </Button>
-        )}
       </footer>
     </article>
   )

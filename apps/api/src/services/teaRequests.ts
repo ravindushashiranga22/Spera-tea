@@ -1,6 +1,8 @@
 import {
   DEFAULT_SETTINGS,
   OPEN_STATUSES,
+  displayStatus,
+  expandStatusFilter,
   findTransition,
   isTerminal,
   type MarkTeaRequestSeenInput,
@@ -234,7 +236,7 @@ export async function createTeaRequest(actor: AuthContext, input: CreateTeaReque
       throw new AppError(
         409,
         'OPEN_REQUEST_LIMIT',
-        `You already have ${open} open request${open === 1 ? '' : 's'} (limit ${limit}). Wait for one to be delivered or cancel one.`,
+        `You already have ${open} open request${open === 1 ? '' : 's'} (limit ${limit}). Wait for the tea shop to accept one, or cancel one.`,
       );
     }
 
@@ -322,7 +324,8 @@ export async function listTeaRequests(actor: AuthContext, q: TeaRequestListQuery
     if (q.departmentId) filter['requester.departmentId'] = q.departmentId;
     if (q.requestedBy) filter.requestedBy = q.requestedBy;
   }
-  if (q.status?.length) filter.status = { $in: q.status };
+  // Accepted also finds older orders that went on to Preparing, Ready or Delivered (all shown as Accepted).
+  if (q.status?.length) filter.status = { $in: expandStatusFilter(q.status) };
   if (q.from || q.to) {
     filter.createdAt = { ...(q.from ? { $gte: new Date(q.from) } : {}), ...(q.to ? { $lte: new Date(q.to) } : {}) };
   }
@@ -374,7 +377,7 @@ export async function cancelTeaRequest(actor: AuthContext, id: string, reason: s
     throw new AppError(
       409,
       'INVALID_STATUS_TRANSITION',
-      `This request is ${current.status.toLowerCase()} and can no longer be cancelled.`,
+      `This request is ${displayStatus(current.status).toLowerCase()} and can no longer be cancelled.`,
     );
   }
   if (!actor.permissions.has(rule.permission)) throw forbidden();
@@ -410,7 +413,7 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
     throw new AppError(
       409,
       'STALE_STATE',
-      `Request #${current.requestNo} is already ${current.status.toLowerCase()}. The list has been refreshed.`,
+      `Request #${current.requestNo} is already ${displayStatus(current.status).toLowerCase()}. The list has been refreshed.`,
     );
   }
   const rule = findTransition(current.status, input.status);
@@ -418,7 +421,7 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
     throw new AppError(
       409,
       'INVALID_STATUS_TRANSITION',
-      `A ${current.status.toLowerCase()} request cannot be marked ${input.status.toLowerCase()}.`,
+      `A ${displayStatus(current.status).toLowerCase()} request cannot be marked ${input.status.toLowerCase()}.`,
     );
   }
   if (!actor.permissions.has(rule.permission)) throw forbidden();
@@ -462,57 +465,26 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
 // --------------------------------------------------------------------------------------------- seen
 
 /**
- * A tea maker has the order in front of them: opened from the phone notification, opened in the app, or
- * shown on the board. Only the first sighting is kept, and only while the order is open; the requester's
- * screen turns from "Unseen" to "Seen" live (docs/order-seen.md). With `open`, a waiting order is also
- * accepted (shown to the requester as "Done"). Idempotent: a repeat changes nothing.
+ * The tea shop opened an order (a tap on its card, or the phone notification): a waiting order is
+ * **accepted**, which is the end of an order (docs/order-seen.md). It goes through the normal status change,
+ * so the permission check, the history entry ("Accepted · by <tea maker>"), the Seen receipt, the requester's
+ * notification and the live update are those of an Accept. Only someone who counts as the tea shop and may
+ * accept orders changes anything; for anyone else the order comes back unchanged. Idempotent: an order that is
+ * no longer waiting, or a repeat, changes nothing. `open` in the body is still accepted from older pages.
  */
 export async function markTeaRequestSeen(actor: AuthContext, id: string, _input: MarkTeaRequestSeenInput = {}) {
-  // Only the tea shop's own sighting counts. An administrator who can see the queue is not the tea shop, so
-  // their views change nothing for the employee (docs/order-seen.md#who-counts-as-the-tea-shop).
-  if (!countsAsTeaShop(actor.permissions)) {
-    const doc = await TeaRequest.findById(id).lean<TeaRequestLike>();
-    if (!doc) throw notFound('Tea request');
-    return { request: await toDto(actor, doc), changed: false, accepted: false };
+  const current = await TeaRequest.findById(id).lean<TeaRequestLike>();
+  if (!current) throw notFound('Tea request');
+  const unchanged = async (doc: TeaRequestLike = current) => ({ request: await toDto(actor, doc), changed: false, accepted: false });
+  // An administrator who can see the queue is not the tea shop: their views change nothing for the employee.
+  if (!countsAsTeaShop(actor.permissions) || !actor.permissions.has('ACCEPT_TEA_REQUEST')) return unchanged();
+  if (current.status !== 'PENDING') return unchanged();
+  try {
+    const request = await updateTeaRequestStatus(actor, id, { status: 'ACCEPTED', expectedStatus: 'PENDING', reason: undefined });
+    return { request, changed: true, accepted: true };
+  } catch (err) {
+    // Accepted by another tea maker, rejected or cancelled a moment ago: leave it as it is.
+    if (!(err instanceof AppError && err.status === 409)) throw err;
+    return unchanged((await TeaRequest.findById(id).lean<TeaRequestLike>()) ?? current);
   }
-  // Seen and Done go together (docs/order-seen.md): the tea shop seeing a waiting order accepts it in the
-  // same step, so the requester never sees "Seen" next to "Waiting". It goes through the normal status
-  // change, so the permission check, the history entry, the requester's notification and the live update
-  // are the same as an Accept. Someone who may see the queue but not accept orders leaves no receipt.
-  // `open` in the body is still accepted from older pages; it no longer changes anything.
-  if (!actor.permissions.has('ACCEPT_TEA_REQUEST')) {
-    const doc = await TeaRequest.findById(id).lean<TeaRequestLike>();
-    if (!doc) throw notFound('Tea request');
-    return { request: await toDto(actor, doc), changed: false, accepted: false };
-  }
-  {
-    const current = await TeaRequest.findById(id).select('status').lean<{ status: RequestStatus }>();
-    if (!current) throw notFound('Tea request');
-    if (current.status === 'PENDING') {
-      try {
-        const request = await updateTeaRequestStatus(actor, id, { status: 'ACCEPTED', expectedStatus: 'PENDING', reason: undefined });
-        return { request, changed: true, accepted: true };
-      } catch (err) {
-        // Accepted by another tea maker, rejected or cancelled a moment ago: only the Seen receipt is left to
-        // record (and only on an order that is still open, so never next to "Waiting").
-        if (!(err instanceof AppError && err.status === 409)) throw err;
-      }
-    }
-  }
-  const now = new Date();
-  const updated = await TeaRequest.findOneAndUpdate(
-    // Already accepted (by another tea maker a moment ago, or by an administrator): just the receipt.
-    { _id: id, seenAt: null, status: { $in: OPEN_STATUSES.filter((s) => s !== 'PENDING') } },
-    { $set: { seenAt: now, seenBy: actor.user._id } },
-    { returnDocument: 'after' },
-  ).lean<TeaRequestLike>();
-  if (updated) {
-    const payload = requestEvent(updated);
-    realtime().toUser(String(updated.requestedBy), REALTIME_EVENTS.requestSeen, payload);
-    realtime().toQueue(REALTIME_EVENTS.requestSeen, payload);
-    return { request: await toDto(actor, updated), changed: true, accepted: false };
-  }
-  const doc = await TeaRequest.findById(id).lean<TeaRequestLike>();
-  if (!doc) throw notFound('Tea request');
-  return { request: await toDto(actor, doc), changed: false, accepted: false };
 }

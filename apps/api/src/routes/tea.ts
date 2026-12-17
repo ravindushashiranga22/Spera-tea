@@ -102,11 +102,11 @@ export function teaRequestRoutes(): RouteDef[] {
     sessionRoute({
       method: 'post', path: '/tea-requests/:id/seen', tag: 'Tea requests',
       summary:
-        'Tea shop: record that the order has been seen (opened from a notification, opened in the app, or shown on the board). Only the first time counts; the requester sees it live. With open: true and ACCEPT_TEA_REQUEST, a waiting order is also accepted (the requester sees "Done"). Idempotent.',
+        'Tea shop opened the order (from a notification or the board): a waiting order is accepted, which ends it, and marked seen; the requester sees it live. Needs ACCEPT_TEA_REQUEST; administrators change nothing. Idempotent.',
       permissions: ['MANAGE_TEA_REQUESTS'], params: idParams, body: markTeaRequestSeenSchema,
       async handler({ auth, params, body, req, deps }) {
         const { request, changed, accepted } = await markTeaRequestSeen(auth, params.id, body);
-        if (changed) deps.logger.info(accepted ? 'tea request accepted on open' : 'tea request seen', { requestId: req.requestId, teaRequestId: request.id, requestNo: request.requestNo, userId: String(auth.user._id) });
+        if (changed && accepted) deps.logger.info('tea request accepted on open', { requestId: req.requestId, teaRequestId: request.id, requestNo: request.requestNo, userId: String(auth.user._id) });
         return { body: request };
       },
     }),

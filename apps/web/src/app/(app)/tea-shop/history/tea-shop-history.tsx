@@ -22,7 +22,8 @@ import { useDates } from "@/i18n/format"
 import { useI18n } from "@/i18n/provider"
 
 const ALL = "all"
-const STATUSES: RequestStatus[] = ["PENDING", "ACCEPTED", "PREPARING", "READY", "DELIVERED", "REJECTED", "CANCELLED"]
+// Accepted also finds older Preparing, Ready and Delivered orders (docs/order-seen.md).
+const STATUSES: RequestStatus[] = ["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"]
 
 /** `YYYY-MM-DD` in the browser's time zone, `daysAgo` days before today. */
 export function localDay(daysAgo = 0) {

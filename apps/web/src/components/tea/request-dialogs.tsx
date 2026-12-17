@@ -19,6 +19,8 @@ import { useI18n, useT } from "@/i18n/provider"
 
 
 /** Read-only details with the full status history. */
+const LATER_STEPS = new Set(["PREPARING", "READY", "DELIVERED"])
+
 export function RequestDetailDialog({
   request,
   onClose,
@@ -33,7 +35,7 @@ export function RequestDetailDialog({
   asRequester?: boolean
 }) {
   const { t, localized } = useI18n()
-  const label = useStatusLabel(asRequester)
+  const label = useStatusLabel()
   const time = useDates().dateTime
   return (
     <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
@@ -82,7 +84,8 @@ export function RequestDetailDialog({
             <div>
               <h3 className="mb-2 text-sm font-medium">{t.tea.history}</h3>
               <ol className="flex flex-col gap-2 border-l pl-4">
-                {request.statusHistory.map((h, i) => (
+                {/* Accepted ends an order: later steps of older orders (Preparing, Ready, Delivered) are not shown. */}
+                {request.statusHistory.filter((h) => !LATER_STEPS.has(h.to)).map((h, i) => (
                   <li key={i} className="relative text-sm">
                     <span className="absolute top-1.5 -left-[21px] size-2 rounded-full bg-primary" aria-hidden />
                     <span className="font-medium">{label(h.to)}</span>

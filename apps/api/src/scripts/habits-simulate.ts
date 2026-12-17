@@ -87,7 +87,7 @@ try {
         requestedBy: user._id,
         requester: { fullName: user.fullName, employeeId: user.employeeId, departmentId: dept._id, departmentName: dept.name },
         items: [{ teaItemId: item._id, name: item.name, ...(item.nameI18n ? { nameI18n: item.nameI18n } : {}), quantity }],
-        status: 'DELIVERED',
+        status: 'ACCEPTED',
         statusHistory: [{ from: null, to: 'PENDING', by: user._id, at }],
         completedAt: at,
         createdAt: at,

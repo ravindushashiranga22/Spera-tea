@@ -50,6 +50,9 @@ due within 15 minutes whose reminder has not gone out. Each one is claimed with 
 a `REQUEST_DUE` notification in the app (bell, sound) and on their phones ("⏰ Due at 09:00: request #1042"),
 in their own language. An order placed inside the 15-minute window gets no separate reminder: the "new request"
 notification already says "New request #1042 for 09:00". Cancelled, rejected, ready and delivered orders get none.
+An order whose time passed more than an hour ago gets none either (`STALE_REMINDER_MS`): the check runs only while
+the API is awake, and Render's free plan sleeps, so a server waking the next morning must not remind the tea shop
+about yesterday's orders. A server a few minutes late still sends the reminder.
 
 ## Data
 

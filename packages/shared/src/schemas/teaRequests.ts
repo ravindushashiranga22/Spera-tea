@@ -36,7 +36,7 @@ export type CreateTeaRequestInput = z.infer<typeof createTeaRequestSchema>;
  */
 export const updateTeaRequestStatusSchema = z
   .strictObject({
-    status: z.enum(['ACCEPTED', 'PREPARING', 'READY', 'DELIVERED', 'REJECTED']),
+    status: z.enum(['ACCEPTED', 'REJECTED']),
     expectedStatus: requestStatusSchema,
     reason: optionalText(LIMITS.reasonMax),
   })

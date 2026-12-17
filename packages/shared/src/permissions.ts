@@ -21,7 +21,7 @@ export const PERMISSION_CATALOG = [
   { code: 'MANAGE_TEA_REQUESTS', title: 'Manage the live tea shop queue', group: 'TEA_QUEUE', description: 'Access the tea shop queue and its real-time feed.' },
   { code: 'ACCEPT_TEA_REQUEST', title: 'Accept requests', group: 'TEA_QUEUE', description: 'Accept a pending request.' },
   { code: 'REJECT_TEA_REQUEST', title: 'Reject requests with a reason', group: 'TEA_QUEUE', description: 'Reject a pending request with a reason.' },
-  { code: 'UPDATE_REQUEST_STATUS', title: 'Update preparation status', group: 'TEA_QUEUE', description: 'Move accepted requests to Preparing, Ready and Delivered.' },
+  { code: 'UPDATE_REQUEST_STATUS', title: 'Update preparation status', group: 'TEA_QUEUE', description: 'No longer used: an order ends when the tea shop accepts it.' },
   { code: 'MANAGE_EMPLOYEES', title: 'Manage employees', group: 'ADMINISTRATION', description: 'Create, edit, activate/deactivate employees and reset passwords.' },
   { code: 'MANAGE_ROLES', title: 'Manage roles', group: 'ADMINISTRATION', description: 'Create, edit and deactivate roles; assign roles to employees.' },
   { code: 'MANAGE_PERMISSIONS', title: 'Adjust role privileges', group: 'ADMINISTRATION', description: 'Change which permissions each role holds.' },

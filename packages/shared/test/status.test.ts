@@ -5,22 +5,32 @@ import {
   REQUEST_STATUSES,
   TERMINAL_STATUSES,
   TRANSITIONS,
+  displayStatus,
+  expandStatusFilter,
   findTransition,
   isTerminal,
   nextStatuses,
 } from '../src/status.js';
 
 describe('request status machine', () => {
-  it('follows the happy path PENDING → ACCEPTED → PREPARING → READY → DELIVERED', () => {
-    const path = ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'DELIVERED'] as const;
-    for (let i = 0; i < path.length - 1; i++) {
-      expect(findTransition(path[i]!, path[i + 1]!)).toBeDefined();
+  it('follows the happy path PENDING → ACCEPTED, and Accepted is the end of an order', () => {
+    expect(findTransition('PENDING', 'ACCEPTED')).toMatchObject({ permission: 'ACCEPT_TEA_REQUEST', actor: 'queue' });
+    expect(nextStatuses('ACCEPTED')).toEqual([]);
+    expect(isTerminal('ACCEPTED')).toBe(true);
+    expect(OPEN_STATUSES).toEqual(['PENDING']);
+  });
+
+  it('has no Preparing, Ready or Delivered step any more', () => {
+    for (const s of REQUEST_STATUSES) {
+      for (const to of ['PREPARING', 'READY', 'DELIVERED'] as const) expect(findTransition(s, to)).toBeUndefined();
     }
   });
 
-  it('lets the tea shop deliver an accepted order in one step (the two-column board)', () => {
-    expect(findTransition('ACCEPTED', 'DELIVERED')).toMatchObject({ permission: 'UPDATE_REQUEST_STATUS', actor: 'queue' });
-    expect(nextStatuses('ACCEPTED')[0]).toBe('DELIVERED');
+  it('shows older Preparing, Ready and Delivered orders as Accepted, and Accepted filters find them', () => {
+    for (const s of ['ACCEPTED', 'PREPARING', 'READY', 'DELIVERED'] as const) expect(displayStatus(s)).toBe('ACCEPTED');
+    for (const s of ['PENDING', 'REJECTED', 'CANCELLED'] as const) expect(displayStatus(s)).toBe(s);
+    expect(expandStatusFilter(['ACCEPTED', 'REJECTED']).sort()).toEqual(['ACCEPTED', 'DELIVERED', 'PREPARING', 'READY', 'REJECTED']);
+    expect(expandStatusFilter(['PENDING'])).toEqual(['PENDING']);
   });
 
   it('allows reject and cancel only from PENDING', () => {

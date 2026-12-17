@@ -2,16 +2,15 @@
 
 import { PushSettings } from "@/components/push-settings"
 import { countsAsTeaShop, scheduleState } from "@spera-tea/shared"
-import { Clock, Coffee, Inbox, Search } from "lucide-react"
+import { Clock, Inbox, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
 import { useAuth } from "@/components/auth/auth-provider"
 import { PermissionGate } from "@/components/permission-gate"
 import { ErrorState, PageHeader } from "@/components/states"
 import { RequestDetailDialog } from "@/components/tea/request-dialogs"
-import { QueueCard, markSeen, moveRequest, useNow } from "@/components/tea/queue-card"
+import { QueueCard, markSeen, useNow } from "@/components/tea/queue-card"
 import { RequestStatusBadge, useItemsSummary } from "@/components/tea/request-status"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,9 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useApi, useDebounced } from "@/hooks/use-api"
 import { api, qs } from "@/lib/api"
 import { useLiveRefresh } from "@/lib/realtime"
-import type { Department, Paginated, RequestStatus, TeaRequest } from "@/lib/types"
+import type { Department, Paginated, TeaRequest } from "@/lib/types"
 import { useI18n } from "@/i18n/provider"
-import { activeDictionary, apiErrorMessage } from "@/i18n/translate"
 
 const ALL = "all"
 
@@ -43,21 +41,13 @@ function startOfDay(now: number) {
 /** When an order should be made: its delivery time, or when it was placed for ASAP orders. */
 const dueKey = (r: TeaRequest) => new Date(r.scheduledFor ?? r.createdAt).getTime()
 
-/** Two columns: Incoming (Waiting) and Ready (accepted – "Done" for the employee – until delivered). */
-const COLUMN_OF: Partial<Record<RequestStatus, "incoming" | "ready">> = {
-  PENDING: "incoming",
-  ACCEPTED: "ready",
-  PREPARING: "ready",
-  READY: "ready",
-}
-
-/** A move shown before the server confirms it. It stops applying once the board has newer data. */
-interface PendingMove {
-  to: RequestStatus
-  /** updatedAt of the card when it was moved. */
-  from: string
-  saving: boolean
-}
+/**
+ * Waiting orders (docs/order-seen.md). They wait here until the tea shop opens one, which accepts it: Accepted is
+ * the end of an order, so it moves to Finished today.
+ */
+const OPEN_STATUSES = "PENDING"
+/** Accepted also brings older Preparing, Ready and Delivered orders (the server widens it); all show as Accepted. */
+const FINISHED_STATUSES = "ACCEPTED,REJECTED,CANCELLED"
 
 const isOrderId = (v: string | null): v is string => !!v && /^[a-f0-9]{24}$/i.test(v)
 
@@ -89,57 +79,33 @@ function Board() {
   const list = (status: string, extra: Record<string, string | number | undefined> = {}) =>
     `/tea-requests${qs({ scope: "all", status, sort: "createdAt", pageSize: 50, ...filters, ...extra })}`
 
-  const incoming = useApi<Paginated<TeaRequest>>(list("PENDING"))
-  const ready = useApi<Paginated<TeaRequest>>(list("ACCEPTED,PREPARING,READY"))
+  const incoming = useApi<Paginated<TeaRequest>>(list(OPEN_STATUSES))
   const done = useApi<Paginated<TeaRequest>>(
-    list("DELIVERED,REJECTED,CANCELLED", { from: startOfDay(now), sort: "-createdAt", pageSize: 8 }),
+    list(FINISHED_STATUSES, { from: startOfDay(now), sort: "-createdAt", pageSize: 8 }),
   )
   const departments = useApi<Department[]>("/departments")
 
   const [detail, setDetail] = useState<TeaRequest | null>(null)
   const refresh = useCoalesced(() => {
     incoming.reload()
-    ready.reload()
     done.reload()
   })
   // Live: new requests and every status change (from any tea maker) refresh the board.
   useLiveRefresh(refresh)
 
-  // Opening an order counts as seeing it, and accepts it if it is still waiting (docs/order-seen.md) – but
-  // only for someone who counts as the tea shop. The server applies the same rule.
+  // Opening a waiting order accepts it (Seen and Accepted for the employee, docs/order-seen.md) – but only for
+  // someone who counts as the tea shop. The server applies the same rule.
   const { can } = useAuth()
   const isShop = countsAsTeaShop({ has: can })
   const open = (r: TeaRequest) => {
     setDetail(r)
-    if (isShop && (!r.seenAt || r.status === "PENDING")) {
+    if (isShop && r.status === "PENDING") {
       void markSeen(r.id).then((order) => order && setDetail((d) => (d?.id === order.id ? order : d)))
     }
   }
 
-  // One tap moves the card straight away; the change is saved in the background and undone if refused.
-  const [moves, setMoves] = useState<Record<string, PendingMove>>({})
-  const move = async (r: TeaRequest, to: RequestStatus) => {
-    setMoves((m) => ({ ...m, [r.id]: { to, from: r.updatedAt, saving: true } }))
-    try {
-      await moveRequest(r, to)
-      setMoves((m) => (m[r.id] ? { ...m, [r.id]: { ...m[r.id]!, saving: false } } : m))
-      toast.success(t.shop.movedTo(r.requestNo, t.status[to]))
-    } catch (err) {
-      setMoves((m) => {
-        const rest = { ...m }
-        delete rest[r.id]
-        return rest
-      })
-      toast.error(apiErrorMessage(activeDictionary(), err))
-    } finally {
-      refresh()
-    }
-  }
-
-  // Tapped phone notification (/tea-shop?order=<id>): mark the order seen (a waiting order is accepted, which
-  // the requester sees as "Done") and show it in a view-only panel,
-  // with no Accept or Reject there, so a tap on a busy phone cannot change it by accident. Closing the panel
-  // returns to the board, where the card keeps its buttons (docs/order-seen.md).
+  // Tapped phone notification (/tea-shop?order=<id>): a waiting order is accepted and
+  // shown in a view-only panel. Closing the panel returns to the board (docs/order-seen.md).
   const router = useRouter()
   const params = useSearchParams()
   const linkedParam = params.get("order")
@@ -163,20 +129,10 @@ function Board() {
     if (linked) router.replace("/tea-shop", { scroll: false })
   }
 
-  // Each open order once, with any pending move applied, in the column of the status it shows.
-  const shown = new Map<string, TeaRequest>()
-  for (const r of [...(incoming.data?.items ?? []), ...(ready.data?.items ?? [])]) {
-    const pending = moves[r.id]
-    const current = pending && pending.from === r.updatedAt ? { ...r, status: pending.to } : r
-    const before = shown.get(r.id)
-    if (!before || before.updatedAt < r.updatedAt) shown.set(r.id, current)
-  }
-  const inColumn = (id: string) => [...shown.values()].filter((r) => COLUMN_OF[r.status] === id)
-
-  const columns = [
-    { id: "incoming", title: t.shop.incoming, hint: t.shop.incomingHint, data: incoming, empty: t.shop.incomingEmpty },
-    { id: "ready", title: t.shop.ready, hint: t.shop.readyHint, data: ready, empty: t.shop.readyEmpty },
-  ]
+  const orders = [...(incoming.data?.items ?? [])].sort((a, b) => dueKey(a) - dueKey(b))
+  // Timed orders take their place by due time; ones not due yet wait under "Later today".
+  const later = orders.filter((r) => r.scheduledFor && scheduleState(r.scheduledFor, new Date(now)) === "UPCOMING")
+  const card = (r: TeaRequest) => <QueueCard key={r.id} request={r} now={now} onOpen={open} />
 
   return (
     <>
@@ -217,67 +173,40 @@ function Board() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {columns.map((c) => (
-          <section key={c.id} aria-label={c.title} className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-3">
-            <header className="flex items-baseline justify-between px-1">
-              <h2 className="font-semibold">
-                {c.title}
-                {c.data.data && (
-                  <span className="ml-1.5 text-sm font-normal text-muted-foreground tabular-nums">
-                    {/* Past one page the server's total is the better count. */}
-                    {c.data.data.total > c.data.data.items.length ? c.data.data.total : inColumn(c.id).length}
-                  </span>
-                )}
-              </h2>
-              <span className="text-xs text-muted-foreground">{c.hint}</span>
-            </header>
-            {c.data.error && !c.data.data ? (
-              <ErrorState message={c.data.error.message} onRetry={c.data.reload} />
-            ) : !c.data.data ? (
-              <Skeleton className="h-32" />
-            ) : inColumn(c.id).length === 0 ? (
-              <p className="flex items-center gap-2 px-1 py-6 text-sm text-muted-foreground">
-                {c.id === "incoming" ? <Inbox className="size-4" aria-hidden /> : <Coffee className="size-4" aria-hidden />}
-                {c.empty}
-              </p>
-            ) : (
-              (() => {
-                // Timed orders take their place by due time; ones not due yet wait under "Later today".
-                const sorted = inColumn(c.id).sort((a, b) => dueKey(a) - dueKey(b))
-                const later = c.id === "incoming" ? sorted.filter((r) => r.scheduledFor && scheduleState(r.scheduledFor, new Date(now)) === "UPCOMING") : []
-                const card = (r: TeaRequest) => (
-                  <QueueCard
-                    key={r.id}
-                    request={r}
-                    now={now}
-                    onChanged={refresh}
-                    onOpen={open}
-                    onMove={move}
-                    moving={moves[r.id]?.saving === true && moves[r.id]?.from === r.updatedAt}
-                  />
-                )
-                return (
-                  <>
-                    {sorted.filter((r) => !later.includes(r)).map(card)}
-                    {later.length > 0 && (
-                      <div className="flex flex-col gap-3 border-t border-dashed pt-3" role="group" aria-label={t.tea.laterToday}>
-                        <div className="flex items-center gap-2 px-1">
-                          <Clock className="size-4 text-muted-foreground" aria-hidden />
-                          <h3 className="text-sm font-medium">{t.tea.laterToday}</h3>
-                          <span className="text-xs text-muted-foreground tabular-nums">{later.length}</span>
-                        </div>
-                        <p className="px-1 text-xs text-muted-foreground">{t.tea.laterTodayText}</p>
-                        {later.map(card)}
-                      </div>
-                    )}
-                  </>
-                )
-              })()
+      <section aria-label={t.shop.incoming} className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-3">
+        <header className="flex items-baseline justify-between px-1">
+          <h2 className="font-semibold">
+            {t.shop.incoming}
+            {incoming.data && <span className="ml-1.5 text-sm font-normal text-muted-foreground tabular-nums">{incoming.data.total}</span>}
+          </h2>
+          <span className="text-xs text-muted-foreground">{t.shop.incomingHint}</span>
+        </header>
+        {incoming.error && !incoming.data ? (
+          <ErrorState message={incoming.error.message} onRetry={incoming.reload} />
+        ) : !incoming.data ? (
+          <Skeleton className="h-32" />
+        ) : orders.length === 0 ? (
+          <p className="flex items-center gap-2 px-1 py-6 text-sm text-muted-foreground">
+            <Inbox className="size-4" aria-hidden />
+            {t.shop.incomingEmpty}
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{orders.filter((r) => !later.includes(r)).map(card)}</div>
+            {later.length > 0 && (
+              <div className="flex flex-col gap-3 border-t border-dashed pt-3" role="group" aria-label={t.tea.laterToday}>
+                <div className="flex items-center gap-2 px-1">
+                  <Clock className="size-4 text-muted-foreground" aria-hidden />
+                  <h3 className="text-sm font-medium">{t.tea.laterToday}</h3>
+                  <span className="text-xs text-muted-foreground tabular-nums">{later.length}</span>
+                </div>
+                <p className="px-1 text-xs text-muted-foreground">{t.tea.laterTodayText}</p>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{later.map(card)}</div>
+              </div>
             )}
-          </section>
-        ))}
-      </div>
+          </>
+        )}
+      </section>
 
       <section aria-label={t.shop.finishedToday} className="flex flex-col gap-2">
         <h2 className="font-semibold">

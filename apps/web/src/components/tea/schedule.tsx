@@ -93,7 +93,8 @@ const TONE = {
   DONE: "border-transparent bg-muted text-muted-foreground",
 } as const
 
-const FINISHED = new Set(["READY", "DELIVERED", "REJECTED", "CANCELLED"])
+// Only a waiting order still has a time to meet: Accepted is the end of an order.
+const FINISHED = new Set(["ACCEPTED", "PREPARING", "READY", "DELIVERED", "REJECTED", "CANCELLED"])
 
 /**
  * The time badge on a request: "ASAP", or "For 09:00" (employees) / "Due 09:00" (tea shop), turning

@@ -11,7 +11,7 @@ services:
     branch: phase-1-architecture
     autoDeploy: true
     # Dev dependencies (TypeScript, tsx) are needed to build and migrate even though NODE_ENV=production.
-    # Migrations only create indexes; they never change or delete data.
+    # Migrations create indexes and run the approved scripts in apps/api/src/db/migrations (nothing is deleted).
     buildCommand: npm ci --include=dev && npm run build -w @spera-tea/shared && npm run build -w @spera-tea/api && npm run db:migrate -w @spera-tea/api
     startCommand: npm run start -w @spera-tea/api
     healthCheckPath: /api/health

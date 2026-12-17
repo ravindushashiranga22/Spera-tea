@@ -107,9 +107,8 @@ describe('socket authentication', () => {
 });
 
 describe('live request events', () => {
-  it("the employee's screen hears at once when the tea shop sees an already-accepted order; nobody else's does", async () => {
+  it("the employee's screen hears at once when the tea shop opens their order; nobody else's does", async () => {
     const maker = await login(['Tea Maker / Shop Operator']);
-    const admin = await login(['Admin']);
     const emp = await login(['Software Engineer']);
     const other = await login(['QA Engineer']);
     const sEmp = socketFor(emp.cookie);
@@ -117,10 +116,8 @@ describe('live request events', () => {
     await Promise.all([connected(sEmp), connected(sOther)]);
     const created = await order(emp);
     expect(created.status).toBe(201);
-    // Accepted by an administrator (no receipt); a waiting order seen by the shop is accepted instead (next test).
-    await admin.send('patch', `/tea-requests/${created.body.id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
-    const empGot = record(sEmp, REALTIME_EVENTS.requestSeen);
-    const otherGot = record(sOther, REALTIME_EVENTS.requestSeen);
+    const empGot = record(sEmp, REALTIME_EVENTS.requestUpdated);
+    const otherGot = record(sOther, REALTIME_EVENTS.requestUpdated);
 
     const seen = await maker.send('post', `/tea-requests/${created.body.id}/seen`);
     expect(seen.status).toBe(200);
@@ -136,7 +133,7 @@ describe('live request events', () => {
     expect(otherGot).toEqual([]);
   });
 
-  it("opening the order from the notification turns the employee's order to accepted (\"Done\") and seen, live", async () => {
+  it("opening the order from the notification accepts the employee's order and marks it seen, live", async () => {
     const maker = await login(['Tea Maker / Shop Operator']);
     const emp = await login(['Software Engineer']);
     const sEmp = socketFor(emp.cookie);
@@ -202,30 +199,31 @@ describe('live request events', () => {
     const sEmp = socketFor(emp.cookie);
     const sOther = socketFor(other.cookie);
     await Promise.all([connected(sEmp), connected(sOther)]);
-    const created = await order(emp);
+    const first = await order(emp);
+    const second = await order(emp, 2);
     const empGot = record(sEmp, REALTIME_EVENTS.requestUpdated, REALTIME_EVENTS.notificationCreated);
     const otherGot = record(sOther, REALTIME_EVENTS.requestUpdated, REALTIME_EVENTS.notificationCreated);
 
-    const steps: [string, string][] = [['ACCEPTED', 'PENDING'], ['PREPARING', 'ACCEPTED'], ['READY', 'PREPARING']];
-    for (const [status, expectedStatus] of steps) {
-      expect((await maker.send('patch', `/tea-requests/${created.body.id}/status`, { status, expectedStatus })).status).toBe(200);
-    }
-    await until(() => empGot.length >= 6);
+    const accepted = await maker.send('patch', `/tea-requests/${first.body.id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
+    expect(accepted.status).toBe(200);
+    const rejected = await maker.send('patch', `/tea-requests/${second.body.id}/status`, { status: 'REJECTED', expectedStatus: 'PENDING', reason: 'Out of milk' });
+    expect(rejected.status).toBe(200);
+    await until(() => empGot.length >= 4);
     await settle();
     const updates = empGot.filter((g) => g.event === REALTIME_EVENTS.requestUpdated).map((g) => g.payload as TeaRequestEvent);
-    expect(updates.map((u) => u.status)).toEqual(['ACCEPTED', 'PREPARING', 'READY']);
-    expect(updates.map((u) => u.version)).toEqual([2, 3, 4]);
+    expect(updates.map((u) => u.status)).toEqual(['ACCEPTED', 'REJECTED']);
+    expect(updates.map((u) => u.version)).toEqual([2, 2]);
     const notes = empGot.filter((g) => g.event === REALTIME_EVENTS.notificationCreated).map((g) => (g.payload as NotificationEvent).notification);
-    expect(notes.map((n) => n.status)).toEqual(['ACCEPTED', 'PREPARING', 'READY']);
-    expect(notes[2]!.title).toContain('ready');
+    expect(notes.map((n) => n.status)).toEqual(['ACCEPTED', 'REJECTED']);
+    expect(notes[1]!.title).toContain('rejected');
     expect(new Set(empGot.map((g) => (g.payload as { eventId: string }).eventId)).size).toBe(empGot.length);
     expect(otherGot).toEqual([]);
 
     // Persisted: still there after the fact, for a client that was offline.
     const list = await emp.get('/notifications');
-    expect(list.body.total).toBe(3);
-    expect(list.body.items[0]).toMatchObject({ status: 'READY', readAt: null });
-    expect((await emp.get('/notifications/unread-count')).body).toEqual({ count: 3 });
+    expect(list.body.total).toBe(2);
+    expect(list.body.items[0]).toMatchObject({ status: 'REJECTED', readAt: null });
+    expect((await emp.get('/notifications/unread-count')).body).toEqual({ count: 2 });
   });
 
   it('a rejection notification includes the reason', async () => {
@@ -257,6 +255,7 @@ describe('notification inbox', () => {
     const emp = await login(['Software Engineer']);
     const other = await login(['QA Engineer']);
     const created = await order(emp);
+    const later = await order(emp, 2);
     await maker.send('patch', `/tea-requests/${created.body.id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
     const mine = (await emp.get('/notifications')).body.items[0];
 
@@ -272,7 +271,7 @@ describe('notification inbox', () => {
     expect(again.body.readAt).toBe(read.body.readAt);
     expect((await emp.get('/notifications?unreadOnly=true')).body.total).toBe(0);
 
-    await maker.send('patch', `/tea-requests/${created.body.id}/status`, { status: 'PREPARING', expectedStatus: 'ACCEPTED' });
+    await maker.send('patch', `/tea-requests/${later.body.id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
     expect((await emp.send('patch', '/notifications/read-all')).body).toEqual({ updated: 1 });
     expect(await Notification.countDocuments({ recipientId: emp.id, readAt: null })).toBe(0);
   });

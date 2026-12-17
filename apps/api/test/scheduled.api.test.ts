@@ -134,16 +134,25 @@ describe('reminding the tea shop', () => {
     expect(notes.some((n) => String(n.recipientId) === u.id)).toBe(false);
   });
 
-  it('skips orders that are ready or cancelled, and ASAP orders', async () => {
+  it('does not remind about orders whose time passed long ago (the server was asleep), but still catches a short delay', async () => {
+    const u = await employee();
+    const missed = await order(u.agent, { scheduledFor: at('10:00').toISOString() });
+    // Asleep from 09:40 until the next morning: the 09:45 reminder never ran.
+    expect((await runDueReminderCheck(new Date(at('10:00').getTime() + 24 * 3_600_000), silentLogger)).reminded).toBe(0);
+    expect(await remindersFor(missed.body.id)).toHaveLength(0);
+    // Waking a few minutes late still reminds (the order may still be wanted).
+    await runDueReminderCheck(at('10:05'), silentLogger);
+    expect((await remindersFor(missed.body.id)).length).toBeGreaterThan(0);
+  });
+
+  it('skips orders that are rejected or cancelled, and ASAP orders', async () => {
     const u = await employee();
     const asap = await order(u.agent);
     const timed = await order(u.agent, { scheduledFor: at('10:00').toISOString() }, milkTea);
     await send(u.agent, 'patch', `/api/tea-requests/${timed.body.id}/cancel`, {}).expect(200);
     const other = await employee();
     const ready = await order(other.agent, { scheduledFor: at('10:00').toISOString() });
-    for (const [status, expectedStatus] of [['ACCEPTED', 'PENDING'], ['PREPARING', 'ACCEPTED'], ['READY', 'PREPARING']]) {
-      await send(maker, 'patch', `/api/tea-requests/${ready.body.id}/status`, { status, expectedStatus }).expect(200);
-    }
+    await send(maker, 'patch', `/api/tea-requests/${ready.body.id}/status`, { status: 'REJECTED', expectedStatus: 'PENDING', reason: 'No milk' }).expect(200);
     await runDueReminderCheck(at('09:50'), silentLogger);
     expect(await remindersFor(asap.body.id)).toHaveLength(0);
     expect(await remindersFor(timed.body.id)).toHaveLength(0);

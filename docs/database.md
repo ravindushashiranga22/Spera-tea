@@ -149,12 +149,11 @@ transactions to serialise check-then-write rules: `rbac-guard` (last-admin rule)
 | PENDING | ACCEPTED | `ACCEPT_TEA_REQUEST` | sets `assignedTo` |
 | PENDING | REJECTED | `REJECT_TEA_REQUEST` | `reason` required |
 | PENDING | CANCELLED | `CANCEL_OWN_REQUEST` | actor must be the requester |
-| ACCEPTED | DELIVERED | `UPDATE_REQUEST_STATUS` | sets `completedAt`; the two-column tea shop board's one-tap finish ([order-seen.md](order-seen.md#two-column-tea-shop-board)) |
-| ACCEPTED | PREPARING | `UPDATE_REQUEST_STATUS` | longer path, kept for orders already under way |
-| PREPARING | READY | `UPDATE_REQUEST_STATUS` | |
-| READY | DELIVERED | `UPDATE_REQUEST_STATUS` | sets `completedAt` |
 
-`DELIVERED`, `REJECTED`, `CANCELLED` are terminal. Defined once in `packages/shared/src/status.ts`.
+Accepted is the end of an order ([order-seen.md](order-seen.md#opening-an-order-accepts-it-and-accepted-is-the-end)):
+`ACCEPTED`, `REJECTED` and `CANCELLED` are terminal, and accepting sets `completedAt`. `PREPARING`, `READY` and
+`DELIVERED` remain valid stored values for older orders but can no longer be reached; they are shown and filtered
+as Accepted and counted as served in reports. Defined once in `packages/shared/src/status.ts`.
 
 ## Transactions
 
@@ -168,6 +167,8 @@ notification), role/user changes guarded by the last-admin rule (write + guard q
   `npm run db:migrate -w apps/api`, which runs `syncIndexes()` for every model and then applies pending
   scripts from `src/db/migrations/` in order, recording each in `migrations`.
 - Migrations are additive and idempotent; destructive changes need explicit approval and a backup.
+- `2026-12-17-accept-seen-waiting-orders` (approved 2026-12-17): orders still `PENDING` with `seenAt`/`seenBy`
+  set become `ACCEPTED`, with a history entry by `seenBy` at `seenAt`. Idempotent; deletes nothing.
 
 ## Reports (Phase 6)
 

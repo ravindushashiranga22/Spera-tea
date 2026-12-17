@@ -21,8 +21,9 @@ import type { Dictionary } from "@/i18n/dictionaries"
 import { PushSettings } from "@/components/push-settings"
 import { useT } from "@/i18n/provider"
 
-const OPEN = "PENDING,ACCEPTED,PREPARING,READY"
-const FINISHED = "DELIVERED,REJECTED,CANCELLED"
+// Accepted is the end of an order (docs/order-seen.md); the server widens Accepted to older Delivered orders.
+const OPEN = "PENDING"
+const FINISHED = "ACCEPTED,REJECTED,CANCELLED"
 
 function greeting(t: Dictionary) {
   const h = new Date().getHours()

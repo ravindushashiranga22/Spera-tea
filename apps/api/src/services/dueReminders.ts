@@ -7,6 +7,13 @@ import { getSettings } from './settings.js';
 
 type Id = Types.ObjectId;
 
+/**
+ * An order whose time passed more than this long ago gets no reminder. The scheduler runs only while the API is
+ * awake (Render's free plan sleeps), so without a lower bound a server waking the next day would remind the tea
+ * shop about yesterday's orders.
+ */
+export const STALE_REMINDER_MS = 60 * 60_000;
+
 /** Timed orders that still need making: a READY, delivered, rejected or cancelled order needs no reminder. */
 const NEEDS_MAKING = ['PENDING', 'ACCEPTED', 'PREPARING'] as const;
 
@@ -29,7 +36,11 @@ const itemsText = (items: DueRequest['items'], lang: Language) =>
  */
 export async function runDueReminderCheck(now: Date, logger: Logger): Promise<{ reminded: number }> {
   const due = await TeaRequest.find({
-    scheduledFor: { $type: 'date', $lte: new Date(now.getTime() + SCHEDULE_RULES.reminderMinutes * 60_000) },
+    scheduledFor: {
+      $type: 'date',
+      $gte: new Date(now.getTime() - STALE_REMINDER_MS),
+      $lte: new Date(now.getTime() + SCHEDULE_RULES.reminderMinutes * 60_000),
+    },
     dueReminderSentAt: null,
     status: { $in: NEEDS_MAKING },
   })

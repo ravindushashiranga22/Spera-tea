@@ -121,8 +121,9 @@ describe('summary', () => {
   it('counts requests by status, cups and average times in the range', async () => {
     const res = await get(admin, '/reports/summary', JAN);
     expect(res.status).toBe(200);
-    expect(res.body.requests).toEqual({ total: 6, pending: 1, inProgress: 1, ready: 0, delivered: 2, rejected: 1, cancelled: 1 });
-    expect(res.body.cupsDelivered).toBe(4);
+    // Accepted is the end of an order, so the accepted one counts as served with the two older Delivered ones.
+    expect(res.body.requests).toEqual({ total: 6, pending: 1, inProgress: 0, ready: 0, delivered: 3, rejected: 1, cancelled: 1 });
+    expect(res.body.cupsDelivered).toBe(5);
     // Accept times: 60 s, 180 s, 60 s → 100 s. Delivery: 600 s, 900 s → 750 s.
     expect(res.body.avgSecondsToAccept).toBe(100);
     expect(res.body.avgSecondsToDeliver).toBe(750);
@@ -132,7 +133,7 @@ describe('summary', () => {
 
   it('filters by department (employees and requests)', async () => {
     const res = await get(admin, '/reports/summary', { ...JAN, departmentId: String(finance) });
-    expect(res.body.requests).toMatchObject({ total: 3, pending: 1, inProgress: 1, cancelled: 1, delivered: 0 });
+    expect(res.body.requests).toMatchObject({ total: 3, pending: 1, inProgress: 0, cancelled: 1, delivered: 1 });
     expect(res.body.employees).toEqual({ total: 0, active: 0 });
     expect(res.body.avgSecondsToDeliver).toBeNull();
   });
@@ -172,7 +173,7 @@ describe('time series', () => {
     const months = await get(admin, '/reports/timeseries', { granularity: 'month', from: '2025-12-01T00:00:00Z', to: JAN.to });
     expect(months.body).toEqual([
       { period: '2025-12', total: 1, delivered: 0, rejected: 0, cancelled: 0 },
-      { period: '2026-01', total: 6, delivered: 2, rejected: 1, cancelled: 1 },
+      { period: '2026-01', total: 6, delivered: 3, rejected: 1, cancelled: 1 },
     ]);
   });
 
@@ -197,12 +198,12 @@ describe('bucket labels', () => {
 });
 
 describe('breakdowns', () => {
-  it('tea consumption counts ordered and delivered cups, skipping cancelled and rejected requests', async () => {
+  it('tea consumption counts ordered and served (accepted or delivered) cups, skipping cancelled and rejected requests', async () => {
     await TeaItem.updateOne({ _id: milk.id }, { $set: { name: 'Milk Tea (renamed)' } });
     try {
       const res = await get(admin, '/reports/items', JAN);
       expect(res.body).toEqual([
-        { teaItemId: String(milk.id), name: 'Milk Tea (renamed)', requests: 3, cupsOrdered: 4, cupsDelivered: 3 },
+        { teaItemId: String(milk.id), name: 'Milk Tea (renamed)', requests: 3, cupsOrdered: 4, cupsDelivered: 4 },
         { teaItemId: String(plain.id), name: 'Plain Tea', requests: 2, cupsOrdered: 3, cupsDelivered: 1 },
       ]);
     } finally {
@@ -214,11 +215,11 @@ describe('breakdowns', () => {
     const res = await get(admin, '/reports/employees', JAN);
     expect(res.body.employees).toEqual([
       { userId: emp1.id, fullName: 'Emp One', employeeId: expect.any(String), departmentName: 'Engineering', requests: 3, delivered: 2, rejected: 1, cancelled: 0, cupsDelivered: 4 },
-      { userId: emp2.id, fullName: 'Emp Two', employeeId: expect.any(String), departmentName: 'Finance Reports Test', requests: 3, delivered: 0, rejected: 0, cancelled: 1, cupsDelivered: 0 },
+      { userId: emp2.id, fullName: 'Emp Two', employeeId: expect.any(String), departmentName: 'Finance Reports Test', requests: 3, delivered: 1, rejected: 0, cancelled: 1, cupsDelivered: 1 },
     ]);
     expect(res.body.departments).toEqual([
       { departmentId: String(engineering), name: 'Engineering', requests: 3, delivered: 2, cupsDelivered: 4 },
-      { departmentId: String(finance), name: 'Finance Reports Test', requests: 3, delivered: 0, cupsDelivered: 0 },
+      { departmentId: String(finance), name: 'Finance Reports Test', requests: 3, delivered: 1, cupsDelivered: 1 },
     ]);
     const top1 = await get(admin, '/reports/employees', { ...JAN, limit: '1' });
     expect(top1.body.employees).toHaveLength(1);

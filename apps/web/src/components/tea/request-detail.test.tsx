@@ -25,16 +25,34 @@ describe("RequestDetailDialog (the panel a tapped notification opens)", () => {
     expect(screen.queryByText("Nimal Perera")).toBeNull()
   })
 
-  it("shows the employee an accepted order as Done, and the tea shop as Accepted", () => {
+  it("shows an accepted order as Accepted to everyone, on a two-step bar (Waiting → Accepted)", () => {
     const r = teaRequest({ status: "ACCEPTED", seenAt: new Date().toISOString() })
-    const { unmount } = render(<RequestDetailDialog request={r} onClose={vi.fn()} asRequester />)
-    const mine = screen.getByRole("dialog")
-    expect(within(mine).getAllByText("Done").length).toBeGreaterThan(0)
-    expect(within(mine).queryByText("Accepted")).toBeNull()
-    unmount()
-    render(<RequestDetailDialog request={r} onClose={vi.fn()} showRequester />)
-    const shop = screen.getByRole("dialog")
-    expect(within(shop).getAllByText("Accepted").length).toBeGreaterThan(0)
-    expect(within(shop).queryByText("Done")).toBeNull()
+    for (const props of [{ asRequester: true }, { showRequester: true }]) {
+      const { unmount } = render(<RequestDetailDialog request={r} onClose={vi.fn()} {...props} />)
+      const panel = screen.getByRole("dialog")
+      expect(within(panel).getAllByText("Accepted").length).toBeGreaterThan(0)
+      expect(within(panel).queryByText(/Done|Delivered/)).toBeNull()
+      expect(within(panel).getByRole("list", { name: /Accepted/ }).querySelectorAll("li")).toHaveLength(2)
+      unmount()
+    }
+  })
+
+  it("shows an older Delivered order as Accepted, without the Delivered step in its history", () => {
+    const at = new Date().toISOString()
+    const by = { id: "6b0000000000000000000009", fullName: "Gauri" }
+    const r = teaRequest({
+      status: "DELIVERED",
+      seenAt: at,
+      statusHistory: [
+        { from: null, to: "PENDING", at, by: { id: "6b0000000000000000000002", fullName: "Nimal Perera" } },
+        { from: "PENDING", to: "ACCEPTED", at, by },
+        { from: "ACCEPTED", to: "DELIVERED", at, by },
+      ],
+    })
+    render(<RequestDetailDialog request={r} onClose={vi.fn()} asRequester />)
+    const panel = screen.getByRole("dialog")
+    expect(within(panel).queryByText("Delivered")).toBeNull()
+    expect(within(panel).getAllByText("Accepted").length).toBeGreaterThan(0)
+    expect(within(panel).getByText(/by Gauri/)).toBeTruthy()
   })
 })
