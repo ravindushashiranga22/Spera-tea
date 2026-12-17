@@ -52,12 +52,14 @@ const reportedSeen = new Set<string>()
 /**
  * Records that the tea shop has seen an order (docs/order-seen.md). Once per order per tab unless `force`;
  * returns the order, or null if it could not be recorded (the board still works without it).
+ * `open`: a tea maker opened the order itself, so the server also accepts it if it is still waiting (the
+ * requester sees "Done"). Always sent; the server makes repeats harmless.
  */
-export async function markSeen(id: string, force = false): Promise<TeaRequest | null> {
-  if (reportedSeen.has(id) && !force) return null
+export async function markSeen(id: string, force = false, open = false): Promise<TeaRequest | null> {
+  if (reportedSeen.has(id) && !force && !open) return null
   reportedSeen.add(id)
   try {
-    return await api<TeaRequest>(`/tea-requests/${id}/seen`, { method: "POST" })
+    return await api<TeaRequest>(`/tea-requests/${id}/seen`, { method: "POST", ...(open ? { body: { open: true } } : {}) })
   } catch {
     reportedSeen.delete(id)
     return null

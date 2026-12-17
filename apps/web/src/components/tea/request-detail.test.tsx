@@ -24,4 +24,17 @@ describe("RequestDetailDialog (the panel a tapped notification opens)", () => {
     render(<RequestDetailDialog request={teaRequest()} onClose={vi.fn()} />)
     expect(screen.queryByText("Nimal Perera")).toBeNull()
   })
+
+  it("shows the employee an accepted order as Done, and the tea shop as Accepted", () => {
+    const r = teaRequest({ status: "ACCEPTED", seenAt: new Date().toISOString() })
+    const { unmount } = render(<RequestDetailDialog request={r} onClose={vi.fn()} asRequester />)
+    const mine = screen.getByRole("dialog")
+    expect(within(mine).getAllByText("Done").length).toBeGreaterThan(0)
+    expect(within(mine).queryByText("Accepted")).toBeNull()
+    unmount()
+    render(<RequestDetailDialog request={r} onClose={vi.fn()} showRequester />)
+    const shop = screen.getByRole("dialog")
+    expect(within(shop).getAllByText("Accepted").length).toBeGreaterThan(0)
+    expect(within(shop).queryByText("Done")).toBeNull()
+  })
 })

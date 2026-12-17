@@ -18,13 +18,32 @@ seen it.
 
    A timed order says "New order for 10:30", and its 15-minute reminder says "⏰ An order is due at 10:30". The
    time is not personal, so it stays in. The language is the tea maker's own.
-3. **The tea maker taps it.** The app opens at `/tea-shop?order=<id>`. The order is marked seen straight away and
-   shown in a **view-only panel**: who ordered it (name, department, employee ID), the drinks, the instructions,
+3. **The tea maker taps it.** The app opens at `/tea-shop?order=<id>`. The order is marked seen straight away,
+   **accepted** for that tea maker if it was still Waiting, and shown in a **view-only panel**: who ordered it (name, department, employee ID), the drinks, the instructions,
    ASAP or the delivery time, the seen receipt and the history. The panel has no Accept or Reject, so a tap on a
    busy phone cannot change the order by accident. Closing it returns to the board, where the order's card keeps
    its buttons; the address goes back to `/tea-shop`.
-4. **Kamal's card changes to *Seen by the tea shop at 13:12*** at once, without a reload. The time is in his
-   language.
+4. **Kamal's card changes at once, without a reload:** the badge goes from *Waiting* to **Done** and the receipt
+   to *Seen by the tea shop at 13:12*. Both are in his language (Done: සම්පූර්ණයි, முடிந்தது). Cancel disappears,
+   as for any accepted order. The order stays under *In progress* while the tea shop makes it (Preparing,
+   Ready) and moves to *Recently finished* when delivered.
+
+## Opening an order accepts it ("Done")
+
+"Done" is what the employee sees for an **Accepted** order: the tea shop has opened it and taken it on. The tea
+shop's own screens keep the word *Accepted*, and their Preparing → Ready → Delivered steps are unchanged. No new
+status and no data migration.
+
+A Waiting order is accepted when a tea maker **opens it**: from the phone notification, from the in-app bell, or
+by tapping it on the board (`POST /tea-requests/:id/seen` with `{"open": true}`). The card merely being on screen
+on the board marks it Seen but leaves it Waiting, so a board left open never accepts orders nobody looked at.
+
+- It is the normal Accept step: it needs the `ACCEPT_TEA_REQUEST` permission (checked on the server; someone
+  without it only marks the order seen), it is recorded in the history as accepted by that tea maker, and the
+  employee gets the usual "accepted" notification and live update.
+- Repeats are harmless. If two tea makers open it at once, or it was accepted, rejected or cancelled a moment
+  before, the order keeps the state it has; nothing errors and nothing is recorded twice.
+- An order that has already moved on (Preparing, Ready) or finished is never changed.
 
 ## What counts as "seen"
 
@@ -80,9 +99,10 @@ Use two browsers, or one normal and one private window, so the two people stay s
    shop*.
 3. The tea maker's phone shows "🔔 New order arrived · Tap to view details": no name, no drink.
 4. Tap it. The order opens in a panel with its details and no Accept or Reject buttons.
-5. Kamal's card now says *Seen by the tea shop at …* without refreshing. Switch his language to සිංහල or தமிழ்
+5. Kamal's card now says **Done** and *Seen by the tea shop at …* without refreshing. Switch his language to සිංහල or தமிழ்
    to check the text.
-6. Close the panel. On the board, tap **Accept** on that card: it jumps to *In progress* straight away.
+6. Close the panel. The card is already under *In progress* with **Start preparing**; a card that was only shown
+   on the board (not opened) still says Waiting and has **Accept**.
 
 Automated tests: `apps/api/test/seen.api.test.ts`, the teaser and live-event cases in `push.api.test.ts` and
 `realtime.api.test.ts`, and `seen-receipt.test.tsx`, `request-detail.test.tsx`, `queue-card.test.tsx` and `sw.test.ts` in the web app.

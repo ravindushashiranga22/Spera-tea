@@ -124,7 +124,7 @@ function History_() {
                     <TableCell data-label={t.tea.colItems} className="sm:max-w-64 sm:truncate">{itemsSummary(r.items)}</TableCell>
                     <TableCell data-label={t.common.status}>
                       <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
-                        <RequestStatusBadge status={r.status} />
+                        <RequestStatusBadge status={r.status} asRequester />
                         <ScheduleBadge request={r} />
                       </div>
                     </TableCell>
@@ -147,7 +147,7 @@ function History_() {
         </>
       )}
 
-      <RequestDetailDialog request={detail} onClose={() => setDetail(null)} />
+      <RequestDetailDialog request={detail} onClose={() => setDetail(null)} asRequester />
       <CancelRequestDialog
         request={cancelling}
         onClose={() => {

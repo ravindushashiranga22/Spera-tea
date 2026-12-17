@@ -88,6 +88,16 @@ describe("markSeen", () => {
     expect(api).toHaveBeenCalledTimes(2)
   })
 
+  it("asks the server to accept the order when a tea maker opens it, every time", async () => {
+    vi.mocked(api).mockResolvedValue({})
+    const id = "65f0a1b2c3d4e5f6a7b8c9d3"
+    await markSeen(id)
+    await markSeen(id, false, true)
+    await markSeen(id, false, true)
+    expect(api).toHaveBeenCalledTimes(3)
+    expect(api).toHaveBeenLastCalledWith(`/tea-requests/${id}/seen`, { method: "POST", body: { open: true } })
+  })
+
   it("tries again later if it could not be recorded", async () => {
     vi.mocked(api).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({})
     const id = "65f0a1b2c3d4e5f6a7b8c9d2"

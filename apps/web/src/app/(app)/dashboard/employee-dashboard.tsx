@@ -114,7 +114,7 @@ export function EmployeeDashboard() {
                           <span className="block text-sm text-muted-foreground">{itemsSummary(r.items)}</span>
                         </button>
                         <div className="flex shrink-0 flex-col items-end gap-1">
-                          <RequestStatusBadge status={r.status} />
+                          <RequestStatusBadge status={r.status} asRequester />
                           <ScheduleBadge request={r} />
                         </div>
                       </div>
@@ -162,7 +162,7 @@ export function EmployeeDashboard() {
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             {r.scheduledFor && <ScheduleBadge request={r} />}
-                            <RequestStatusBadge status={r.status} />
+                            <RequestStatusBadge status={r.status} asRequester />
                           </span>
                         </button>
                       </li>
@@ -178,7 +178,7 @@ export function EmployeeDashboard() {
       <PushSettings />
       {canOrder && <HabitPreferences />}
 
-      <RequestDetailDialog request={detail} onClose={() => setDetail(null)} />
+      <RequestDetailDialog request={detail} onClose={() => setDetail(null)} asRequester />
       <CancelRequestDialog
         request={cancelling}
         onClose={() => {

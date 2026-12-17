@@ -1,7 +1,7 @@
 import { orderTeaserMessage } from '@spera-tea/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { silentLogger } from '../src/lib/logger.js';
-import { TeaItem } from '../src/models/index.js';
+import { Role, TeaItem } from '../src/models/index.js';
 import { seedDatabase } from '../src/seed/seed.js';
 import { type Agent, createUser, makeApp, makeDeps, send, signIn } from './api-helpers.js';
 import { useTestDatabase } from './helpers.js';
@@ -79,6 +79,86 @@ describe('POST /api/tea-requests/:id/seen', () => {
     const res = await send(maker, 'post', `/api/tea-requests/${id}/seen`);
     expect(res.status).toBe(200);
     expect(res.body.seenAt).toBeNull();
+  });
+});
+
+describe('POST /api/tea-requests/:id/seen with open (the requester sees "Done")', () => {
+  it('accepts a waiting order for the tea maker who opened it, with history and a notification, once', async () => {
+    const { agent, id } = await employeeWithOrder();
+    const res = await send(maker, 'post', `/api/tea-requests/${id}/seen`, { open: true });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ACCEPTED');
+    expect(res.body.seenAt).toEqual(expect.any(String));
+    expect(res.body.seenBy).toMatchObject({ id: makerId });
+    expect(res.body.assignedTo).toMatchObject({ id: makerId });
+    expect(res.body.statusHistory.at(-1)).toMatchObject({ from: 'PENDING', to: 'ACCEPTED' });
+
+    // A second tap, or another tea maker opening it, changes nothing.
+    const again = await send(otherMaker, 'post', `/api/tea-requests/${id}/seen`, { open: true });
+    expect(again.status).toBe(200);
+    expect(again.body.status).toBe('ACCEPTED');
+    expect(again.body.seenAt).toBe(res.body.seenAt);
+    expect(again.body.statusHistory).toHaveLength(res.body.statusHistory.length);
+
+    const mine = await agent.get(`/api/tea-requests/${id}`);
+    expect(mine.body).toMatchObject({ status: 'ACCEPTED', seenAt: res.body.seenAt, canCancel: false });
+    const notes = await agent.get('/api/notifications');
+    expect(notes.body.items.some((n: { requestId: string; status: string }) => n.requestId === id && n.status === 'ACCEPTED')).toBe(true);
+  });
+
+  it('accepts an order that was already seen on the board, keeping the first sighting', async () => {
+    const { id } = await employeeWithOrder();
+    const shown = await send(maker, 'post', `/api/tea-requests/${id}/seen`);
+    expect(shown.body.status).toBe('PENDING');
+    const opened = await send(otherMaker, 'post', `/api/tea-requests/${id}/seen`, { open: true });
+    expect(opened.body.status).toBe('ACCEPTED');
+    expect(opened.body.seenAt).toBe(shown.body.seenAt);
+    expect(opened.body.seenBy).toMatchObject({ id: makerId });
+  });
+
+  it('two tea makers opening at once: one accepts, neither gets an error', async () => {
+    const { id } = await employeeWithOrder();
+    const [a, b] = await Promise.all([
+      send(maker, 'post', `/api/tea-requests/${id}/seen`, { open: true }),
+      send(otherMaker, 'post', `/api/tea-requests/${id}/seen`, { open: true }),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(a.body.status).toBe('ACCEPTED');
+    expect(b.body.status).toBe('ACCEPTED');
+    expect(b.body.statusHistory.filter((h: { to: string }) => h.to === 'ACCEPTED')).toHaveLength(1);
+  });
+
+  it('leaves orders that moved on, or were cancelled, as they are', async () => {
+    const { id } = await employeeWithOrder();
+    await send(maker, 'patch', `/api/tea-requests/${id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
+    await send(maker, 'patch', `/api/tea-requests/${id}/status`, { status: 'PREPARING', expectedStatus: 'ACCEPTED' });
+    expect((await send(maker, 'post', `/api/tea-requests/${id}/seen`, { open: true })).body.status).toBe('PREPARING');
+
+    const cancelled = await employeeWithOrder();
+    await send(cancelled.agent, 'patch', `/api/tea-requests/${cancelled.id}/cancel`, {});
+    const res = await send(maker, 'post', `/api/tea-requests/${cancelled.id}/seen`, { open: true });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'CANCELLED', seenAt: null });
+  });
+
+  it('only marks it seen for someone who may see orders but not accept them', async () => {
+    const role = await Role.create({ name: 'Queue Viewer', permissionCodes: ['MANAGE_TEA_REQUESTS', 'VIEW_ALL_REQUESTS'] });
+    const viewer = await signIn(app, await createUser(deps, { roles: [role.name] }));
+    const { id } = await employeeWithOrder();
+    const res = await send(viewer, 'post', `/api/tea-requests/${id}/seen`, { open: true });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('PENDING');
+    expect(res.body.seenAt).toEqual(expect.any(String));
+  });
+
+  it('without open, the card shown on the board only marks it seen', async () => {
+    const { id } = await employeeWithOrder();
+    expect((await send(maker, 'post', `/api/tea-requests/${id}/seen`, {})).body.status).toBe('PENDING');
+  });
+
+  it('rejects unknown fields', async () => {
+    const { id } = await employeeWithOrder();
+    expect((await send(maker, 'post', `/api/tea-requests/${id}/seen`, { status: 'DELIVERED' })).status).toBe(400);
   });
 });
 

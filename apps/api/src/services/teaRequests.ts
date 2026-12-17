@@ -3,6 +3,7 @@ import {
   OPEN_STATUSES,
   findTransition,
   isTerminal,
+  type MarkTeaRequestSeenInput,
   type UpdateTeaRequestStatusInput,
   REALTIME_EVENTS,
   type CreateTeaRequestInput,
@@ -461,9 +462,26 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
 /**
  * A tea maker has the order in front of them: opened from the phone notification, opened in the app, or
  * shown on the board. Only the first sighting is kept, and only while the order is open; the requester's
- * screen turns from "Unseen" to "Seen" live (docs/order-seen.md). Idempotent: a repeat changes nothing.
+ * screen turns from "Unseen" to "Seen" live (docs/order-seen.md). With `open`, a waiting order is also
+ * accepted (shown to the requester as "Done"). Idempotent: a repeat changes nothing.
  */
-export async function markTeaRequestSeen(actor: AuthContext, id: string) {
+export async function markTeaRequestSeen(actor: AuthContext, id: string, input: MarkTeaRequestSeenInput = {}) {
+  // Opened by a tea maker who may accept orders: a waiting order is accepted for them in the same step
+  // (the requester sees "Done"). It goes through the normal status change, so the permission check, the
+  // history entry, the requester's notification and the live update are the same as tapping Accept.
+  if (input.open && actor.permissions.has('ACCEPT_TEA_REQUEST')) {
+    const current = await TeaRequest.findById(id).select('status').lean<{ status: RequestStatus }>();
+    if (!current) throw notFound('Tea request');
+    if (current.status === 'PENDING') {
+      try {
+        const request = await updateTeaRequestStatus(actor, id, { status: 'ACCEPTED', expectedStatus: 'PENDING', reason: undefined });
+        return { request, changed: true, accepted: true };
+      } catch (err) {
+        // Accepted by another tea maker, rejected or cancelled a moment ago: only the Seen receipt is left to record.
+        if (!(err instanceof AppError && err.status === 409)) throw err;
+      }
+    }
+  }
   const now = new Date();
   const updated = await TeaRequest.findOneAndUpdate(
     { _id: id, seenAt: null, status: { $in: OPEN_STATUSES } },
@@ -474,9 +492,9 @@ export async function markTeaRequestSeen(actor: AuthContext, id: string) {
     const payload = requestEvent(updated);
     realtime().toUser(String(updated.requestedBy), REALTIME_EVENTS.requestSeen, payload);
     realtime().toQueue(REALTIME_EVENTS.requestSeen, payload);
-    return { request: await toDto(actor, updated), changed: true };
+    return { request: await toDto(actor, updated), changed: true, accepted: false };
   }
   const doc = await TeaRequest.findById(id).lean<TeaRequestLike>();
   if (!doc) throw notFound('Tea request');
-  return { request: await toDto(actor, doc), changed: false };
+  return { request: await toDto(actor, doc), changed: false, accepted: false };
 }

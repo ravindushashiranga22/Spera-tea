@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api"
 import { handleFormError } from "@/lib/form-errors"
 import type { TeaRequest } from "@/lib/types"
-import { RequestProgress, RequestStatusBadge, SeenReceipt } from "./request-status"
+import { RequestProgress, RequestStatusBadge, SeenReceipt, useStatusLabel } from "./request-status"
 import { ScheduleBadge } from "./schedule"
 import { useDates } from "@/i18n/format"
 import { useI18n, useT } from "@/i18n/provider"
@@ -23,13 +23,17 @@ export function RequestDetailDialog({
   request,
   onClose,
   showRequester = false,
+  asRequester = false,
 }: {
   request: TeaRequest | null
   onClose: () => void
   /** The tea shop's view: who ordered it and from which department. */
   showRequester?: boolean
+  /** The employee's own order: an accepted order reads "Done". */
+  asRequester?: boolean
 }) {
   const { t, localized } = useI18n()
+  const label = useStatusLabel(asRequester)
   const time = useDates().dateTime
   return (
     <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
@@ -38,7 +42,7 @@ export function RequestDetailDialog({
           <>
             <DialogHeader>
               <DialogTitle className="flex flex-wrap items-center gap-2">
-                {t.tea.requestNo(request.requestNo)} <RequestStatusBadge status={request.status} />
+                {t.tea.requestNo(request.requestNo)} <RequestStatusBadge status={request.status} asRequester={asRequester} />
                 <ScheduleBadge request={request} />
               </DialogTitle>
               <DialogDescription>{t.tea.placedAt(time(request.createdAt))}</DialogDescription>
@@ -52,7 +56,7 @@ export function RequestDetailDialog({
                 </span>
               </p>
             )}
-            <RequestProgress status={request.status} />
+            <RequestProgress status={request.status} asRequester={asRequester} />
             <SeenReceipt request={request} />
             <ul className="flex flex-col gap-1 text-sm">
               {request.items.map((i) => (
@@ -81,7 +85,7 @@ export function RequestDetailDialog({
                 {request.statusHistory.map((h, i) => (
                   <li key={i} className="relative text-sm">
                     <span className="absolute top-1.5 -left-[21px] size-2 rounded-full bg-primary" aria-hidden />
-                    <span className="font-medium">{t.status[h.to]}</span>
+                    <span className="font-medium">{label(h.to)}</span>
                     <span className="text-muted-foreground">
                       {" "}
                       · {time(h.at)} · {h.from === null ? t.tea.placed : t.tea.by(h.by.fullName)}

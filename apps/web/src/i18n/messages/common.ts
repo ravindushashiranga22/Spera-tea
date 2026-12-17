@@ -80,6 +80,8 @@ const en = {
   status: {
     PENDING: "Waiting",
     ACCEPTED: "Accepted",
+    /** What the requester sees for ACCEPTED: the tea shop has opened their order (docs/order-seen.md). */
+    done: "Done",
     PREPARING: "Preparing",
     READY: "Ready",
     DELIVERED: "Delivered",
@@ -247,6 +249,7 @@ const si: CommonMessages = {
   status: {
     PENDING: "බලාපොරොත්තුවෙන්",
     ACCEPTED: "පිළිගත්තා",
+    done: "සම්පූර්ණයි",
     PREPARING: "සූදානම් කරමින්",
     READY: "සූදානම්",
     DELIVERED: "ලබා දුන්නා",
@@ -411,6 +414,7 @@ const ta: CommonMessages = {
   status: {
     PENDING: "காத்திருக்கிறது",
     ACCEPTED: "ஏற்கப்பட்டது",
+    done: "முடிந்தது",
     PREPARING: "தயாராகிறது",
     READY: "தயார்",
     DELIVERED: "வழங்கப்பட்டது",

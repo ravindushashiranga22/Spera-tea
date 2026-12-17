@@ -133,6 +133,25 @@ describe('live request events', () => {
     expect(otherGot).toEqual([]);
   });
 
+  it("opening the order from the notification turns the employee's order to accepted (\"Done\") and seen, live", async () => {
+    const maker = await login(['Tea Maker / Shop Operator']);
+    const emp = await login(['Software Engineer']);
+    const sEmp = socketFor(emp.cookie);
+    await connected(sEmp);
+    const created = await order(emp);
+    const empGot = record(sEmp, REALTIME_EVENTS.requestUpdated, REALTIME_EVENTS.requestSeen);
+
+    const res = await maker.send('post', `/tea-requests/${created.body.id}/seen`, { open: true });
+    expect(res.status).toBe(200);
+    await until(() => empGot.some((g) => g.event === REALTIME_EVENTS.requestUpdated));
+    // Opening it again sends nothing new.
+    await maker.send('post', `/tea-requests/${created.body.id}/seen`, { open: true });
+    await settle();
+
+    expect(empGot).toHaveLength(1);
+    expect(empGot[0]!.payload).toMatchObject({ requestId: created.body.id, status: 'ACCEPTED', seenAt: res.body.seenAt });
+  });
+
   it('tea makers hear about new requests; other employees do not; events carry no personal data', async () => {
     const maker = await login(['Tea Maker / Shop Operator']);
     const emp = await login(['Software Engineer']);

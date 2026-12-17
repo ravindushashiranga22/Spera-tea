@@ -5,6 +5,7 @@ import {
   teaItemListQuerySchema,
   teaRequestListQuerySchema,
   updateTeaItemSchema,
+  markTeaRequestSeenSchema,
   updateTeaRequestStatusSchema,
 } from '@spera-tea/shared';
 import { idParams, sessionRoute, type RouteDef } from '../http/route.js';
@@ -73,11 +74,11 @@ export function teaRequestRoutes(): RouteDef[] {
     sessionRoute({
       method: 'post', path: '/tea-requests/:id/seen', tag: 'Tea requests',
       summary:
-        'Tea shop: record that the order has been seen (opened from a notification, opened in the app, or shown on the board). Only the first time counts; the requester sees it live. Idempotent.',
-      permissions: ['MANAGE_TEA_REQUESTS'], params: idParams,
-      async handler({ auth, params, req, deps }) {
-        const { request, changed } = await markTeaRequestSeen(auth, params.id);
-        if (changed) deps.logger.info('tea request seen', { requestId: req.requestId, teaRequestId: request.id, requestNo: request.requestNo, userId: String(auth.user._id) });
+        'Tea shop: record that the order has been seen (opened from a notification, opened in the app, or shown on the board). Only the first time counts; the requester sees it live. With open: true and ACCEPT_TEA_REQUEST, a waiting order is also accepted (the requester sees "Done"). Idempotent.',
+      permissions: ['MANAGE_TEA_REQUESTS'], params: idParams, body: markTeaRequestSeenSchema,
+      async handler({ auth, params, body, req, deps }) {
+        const { request, changed, accepted } = await markTeaRequestSeen(auth, params.id, body);
+        if (changed) deps.logger.info(accepted ? 'tea request accepted on open' : 'tea request seen', { requestId: req.requestId, teaRequestId: request.id, requestNo: request.requestNo, userId: String(auth.user._id) });
         return { body: request };
       },
     }),

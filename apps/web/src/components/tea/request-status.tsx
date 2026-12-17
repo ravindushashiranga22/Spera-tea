@@ -17,11 +17,20 @@ const STATUS_TONE: Record<RequestStatus, string> = {
   CANCELLED: "border-transparent bg-muted text-muted-foreground line-through decoration-1 dark:border-red-500/30 dark:bg-transparent dark:text-red-400",
 }
 
-export function RequestStatusBadge({ status }: { status: RequestStatus }) {
+/**
+ * The name of a status. `asRequester`: the employee's own view, where an accepted order reads "Done" – the
+ * tea shop has opened it (docs/order-seen.md). The tea shop keeps "Accepted".
+ */
+export function useStatusLabel(asRequester = false) {
   const t = useT()
+  return (status: RequestStatus) => (asRequester && status === "ACCEPTED" ? t.status.done : t.status[status])
+}
+
+export function RequestStatusBadge({ status, asRequester = false }: { status: RequestStatus; asRequester?: boolean }) {
+  const label = useStatusLabel(asRequester)
   return (
     <Badge variant="outline" className={cn("font-medium", STATUS_TONE[status])}>
-      {t.status[status]}
+      {label(status)}
     </Badge>
   )
 }
@@ -58,12 +67,13 @@ export function SeenReceipt({ request: r, className }: { request: { status: Requ
 const FLOW: RequestStatus[] = ["PENDING", "ACCEPTED", "PREPARING", "READY", "DELIVERED"]
 
 /** Progress along the happy path. Not shown for rejected or cancelled requests. */
-export function RequestProgress({ status }: { status: RequestStatus }) {
+export function RequestProgress({ status, asRequester = false }: { status: RequestStatus; asRequester?: boolean }) {
   const t = useT()
+  const label = useStatusLabel(asRequester)
   const current = FLOW.indexOf(status)
   if (current < 0) return null
   return (
-    <ol className="flex items-center gap-1" aria-label={t.status.progress(t.status[status])}>
+    <ol className="flex items-center gap-1" aria-label={t.status.progress(label(status))}>
       {FLOW.map((step, i) => {
         const done = i < current || status === "DELIVERED"
         const active = i === current && status !== "DELIVERED"
@@ -78,7 +88,7 @@ export function RequestProgress({ status }: { status: RequestStatus }) {
             />
             <span className={cn("hidden min-w-0 text-[11px] leading-tight break-words text-muted-foreground sm:flex sm:items-start sm:gap-0.5", (done || active) && "text-foreground")}>
               {done && <Check className="size-3" aria-hidden />}
-              {t.status[step]}
+              {label(step)}
             </span>
           </li>
         )

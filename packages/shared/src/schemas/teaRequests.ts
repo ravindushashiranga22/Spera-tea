@@ -46,6 +46,14 @@ export const updateTeaRequestStatusSchema = z
   });
 export type UpdateTeaRequestStatusInput = z.infer<typeof updateTeaRequestStatusSchema>;
 
+/**
+ * Tea shop has the order in front of them. `open: true` means a tea maker opened the order itself (from the
+ * phone notification or by tapping it); a waiting order is then accepted for them, which the requester sees
+ * as "Done". Without it (the card merely shown on the board) only the Seen receipt is recorded.
+ */
+export const markTeaRequestSeenSchema = z.strictObject({ open: z.boolean().optional() });
+export type MarkTeaRequestSeenInput = z.infer<typeof markTeaRequestSeenSchema>;
+
 export const cancelTeaRequestSchema = z.strictObject({ reason: optionalText(LIMITS.reasonMax) });
 
 export const teaRequestListQuerySchema = paginationQuerySchema

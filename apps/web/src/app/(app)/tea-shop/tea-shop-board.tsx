@@ -106,10 +106,12 @@ function Board() {
   // Live: new requests and every status change (from any tea maker) refresh the board.
   useLiveRefresh(refresh)
 
-  // Opening an order counts as seeing it (docs/order-seen.md).
+  // Opening an order counts as seeing it, and accepts it if it is still waiting (docs/order-seen.md).
   const open = (r: TeaRequest) => {
     setDetail(r)
-    if (!r.seenAt) void markSeen(r.id)
+    if (!r.seenAt || r.status === "PENDING") {
+      void markSeen(r.id, false, true).then((order) => order && setDetail((d) => (d?.id === order.id ? order : d)))
+    }
   }
 
   // One tap moves the card straight away; the change is saved in the background and undone if refused.
@@ -132,7 +134,8 @@ function Board() {
     }
   }
 
-  // Tapped phone notification (/tea-shop?order=<id>): mark the order seen and show it in a view-only panel,
+  // Tapped phone notification (/tea-shop?order=<id>): mark the order seen (a waiting order is accepted, which
+  // the requester sees as "Done") and show it in a view-only panel,
   // with no Accept or Reject there, so a tap on a busy phone cannot change it by accident. Closing the panel
   // returns to the board, where the card keeps its buttons (docs/order-seen.md).
   const router = useRouter()
@@ -143,7 +146,7 @@ function Board() {
   useEffect(() => {
     if (!linked) return
     let live = true
-    void markSeen(linked, true)
+    void markSeen(linked, true, true)
       // If the seen mark could not be saved, still show the order.
       .then((order) => order ?? api<TeaRequest>(`/tea-requests/${linked}`).catch(() => null))
       .then((order) => live && setLinkedOrder(order))
