@@ -1,4 +1,4 @@
-import type { Language, LoginInput, Me } from '@spera-tea/shared';
+import { type Language, type LoginInput, type Me, emailNameInPassword } from '@spera-tea/shared';
 import type { Request } from 'express';
 import { AppError } from '../lib/errors.js';
 import type { Logger } from '../lib/logger.js';
@@ -94,9 +94,11 @@ export async function changePassword(
       { path: 'currentPassword', message: 'Incorrect password' },
     ]);
   }
-  if (input.newPassword.toLowerCase().includes(user.email.split('@')[0]!.toLowerCase())) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Choose a password that does not contain your email name.', [
-      { path: 'newPassword', message: 'Must not contain your email name' },
+  const name = emailNameInPassword(user.email, input.newPassword);
+  if (name) {
+    // The word is the user's own email name, shown only to them; the password itself is never echoed or logged.
+    throw new AppError(400, 'VALIDATION_ERROR', `Choose a password that does not contain "${name}" (from your email).`, [
+      { path: 'newPassword', message: `Must not contain "${name}" (from your email)` },
     ]);
   }
   const passwordHash = await hasher.hash(input.newPassword);

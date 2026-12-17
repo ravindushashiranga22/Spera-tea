@@ -1,7 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { type ChangePasswordInput, LIMITS, newPasswordSchema } from "@spera-tea/shared"
+import { type ChangePasswordInput, LIMITS, emailNameInPassword, newPasswordSchema } from "@spera-tea/shared"
 import { Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
@@ -39,6 +39,12 @@ export default function ChangePasswordPage() {
   const { errors, isSubmitting } = form.formState
 
   const onSubmit = form.handleSubmit(async (values) => {
+    // Say which word to avoid before sending; the server checks the same rule.
+    const name = me ? emailNameInPassword(me.email, values.newPassword) : null
+    if (name) {
+      form.setError("newPassword", { message: t.auth.hasEmailName(name) }, { shouldFocus: true })
+      return
+    }
     const body: ChangePasswordInput = { currentPassword: values.currentPassword, newPassword: values.newPassword }
     try {
       await api("/auth/change-password", { method: "POST", body })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  emailNameInPassword,
   createEmployeeSchema,
   createRoleSchema,
   createTeaItemSchema,
@@ -104,5 +105,15 @@ describe('admin schemas', () => {
   });
   it('settingsSchema bounds the open-request limit', () => {
     expect(settingsSchema.safeParse({ maxOpenRequestsPerUser: 0, notificationSoundDefault: true }).success).toBe(false);
+  });
+});
+
+describe('emailNameInPassword', () => {
+  it('names the email word found in the password, in any case', () => {
+    expect(emailNameInPassword('ravi@spera.lk', 'Ravi-likes-tea-2026')).toBe('ravi');
+    expect(emailNameInPassword('ravi@spera.lk', 'green tea at four')).toBeNull();
+  });
+  it('skips one- and two-letter email names', () => {
+    expect(emailNameInPassword('ab@spera.lk', 'a cab ride to the lab')).toBeNull();
   });
 });

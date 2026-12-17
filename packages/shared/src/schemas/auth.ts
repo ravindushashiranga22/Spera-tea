@@ -15,6 +15,20 @@ export const newPasswordSchema = z
   .min(LIMITS.passwordMin, `Use at least ${LIMITS.passwordMin} characters`)
   .max(LIMITS.passwordMax);
 
+/** Email names shorter than this are not checked: one or two letters would rule out almost every password. */
+export const EMAIL_NAME_MIN = 3;
+
+/**
+ * The part of the email before the @ if the password contains it (any case), else null. A name is the first
+ * thing a guesser tries, so a new password must not contain it. Used by the API (the real check) and the
+ * change-password page (to say which word to avoid before sending).
+ */
+export function emailNameInPassword(email: string, password: string): string | null {
+  const name = (email.split('@')[0] ?? '').toLowerCase();
+  if (name.length < EMAIL_NAME_MIN) return null;
+  return password.toLowerCase().includes(name) ? name : null;
+}
+
 export const changePasswordSchema = z
   .strictObject({
     currentPassword: z.string().min(1, 'Required').max(LIMITS.passwordMax),

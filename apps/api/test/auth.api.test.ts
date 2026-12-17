@@ -173,7 +173,17 @@ describe('temporary passwords and POST /auth/change-password', () => {
     const agent = await signIn(app, u);
     expect((await send(agent, 'post', '/api/auth/change-password', { currentPassword: 'nope', newPassword: 'brand-new-passphrase-42' })).status).toBe(400);
     expect((await send(agent, 'post', '/api/auth/change-password', { currentPassword: PASSWORD, newPassword: 'short' })).status).toBe(400);
-    expect((await send(agent, 'post', '/api/auth/change-password', { currentPassword: PASSWORD, newPassword: 'NIMAL.SILVA-is-me-2026' })).status).toBe(400);
+    const named = await send(agent, 'post', '/api/auth/change-password', { currentPassword: PASSWORD, newPassword: 'NIMAL.SILVA-is-me-2026' });
+    expect(named.status).toBe(400);
+    // Says exactly which word to avoid, and never echoes the password.
+    expect(named.body.error.details).toEqual([{ path: 'newPassword', message: 'Must not contain "nimal.silva" (from your email)' }]);
+    expect(JSON.stringify(named.body)).not.toContain('is-me-2026');
+  });
+
+  it('does not check one- or two-letter email names, which would rule out almost any password', async () => {
+    const u = await createUser(deps, { email: 'ab@example.com' });
+    const agent = await signIn(app, u);
+    await send(agent, 'post', '/api/auth/change-password', { currentPassword: PASSWORD, newPassword: 'a cab ride to the lab 42' }).expect(204);
   });
 });
 
