@@ -1,6 +1,6 @@
 "use client"
 
-import { LIMITS, scheduleState } from "@spera-tea/shared"
+import { LIMITS, countsAsTeaShop, scheduleState } from "@spera-tea/shared"
 import { Loader2, MessageSquareText, BellRing, Check, type LucideIcon, PackageCheck, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -75,8 +75,8 @@ export const SEEN_AFTER_MS = 1_000
  * Marks an open, unseen order as seen once its card has been on screen for a moment while the page is in
  * front. Browsers without IntersectionObserver skip this; opening or acting on the order still counts.
  */
-function useSeenOnScreen(ref: React.RefObject<HTMLElement | null>, r: TeaRequest) {
-  const unseen = !r.seenAt && ["PENDING", "ACCEPTED", "PREPARING", "READY"].includes(r.status)
+function useSeenOnScreen(ref: React.RefObject<HTMLElement | null>, r: TeaRequest, counts: boolean) {
+  const unseen = counts && !r.seenAt && ["PENDING", "ACCEPTED", "PREPARING", "READY"].includes(r.status)
   useEffect(() => {
     const el = ref.current
     if (!unseen || !el || typeof IntersectionObserver === "undefined") return
@@ -129,7 +129,8 @@ export function QueueCard({
   const [saving, setSaving] = useState(false)
   const busy = saving || moving
   const ref = useRef<HTMLElement>(null)
-  useSeenOnScreen(ref, r)
+  // Only the tea shop's own sighting counts; an administrator looking at the board changes nothing.
+  useSeenOnScreen(ref, r, countsAsTeaShop({ has: can }))
   const next = NEXT[r.status]
   // An ASAP order waiting over 10 minutes is flagged; a timed one is flagged as its time comes instead.
   const waitingLong = !r.scheduledFor && r.status === "PENDING" && now - new Date(r.createdAt).getTime() > 10 * 60_000

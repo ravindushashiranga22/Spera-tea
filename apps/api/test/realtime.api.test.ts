@@ -152,6 +152,18 @@ describe('live request events', () => {
     expect(empGot[0]!.payload).toMatchObject({ requestId: created.body.id, status: 'ACCEPTED', seenAt: res.body.seenAt });
   });
 
+  it("an administrator opening the order sends the employee nothing", async () => {
+    const admin = await login(['Admin']);
+    const emp = await login(['Software Engineer']);
+    const sEmp = socketFor(emp.cookie);
+    await connected(sEmp);
+    const created = await order(emp);
+    const empGot = record(sEmp, REALTIME_EVENTS.requestUpdated, REALTIME_EVENTS.requestSeen);
+    expect((await admin.send('post', `/tea-requests/${created.body.id}/seen`, { open: true })).status).toBe(200);
+    await settle();
+    expect(empGot).toEqual([]);
+  });
+
   it('tea makers hear about new requests; other employees do not; events carry no personal data', async () => {
     const maker = await login(['Tea Maker / Shop Operator']);
     const emp = await login(['Software Engineer']);

@@ -174,6 +174,35 @@ describe('POST /api/tea-requests/:id/seen with open (the requester sees "Done")'
   });
 });
 
+describe('an administrator looking at orders is not the tea shop', () => {
+  it('admin views and opens change nothing for the employee; then the tea shop opening it does', async () => {
+    const admin = await signIn(app, await createUser(deps, { roles: ['Admin'] }));
+    const { agent, id } = await employeeWithOrder();
+
+    // Admin lists the queue, reads the order, has the card on screen and opens it from a notification.
+    expect((await admin.get('/api/tea-requests?scope=all&status=PENDING')).status).toBe(200);
+    expect((await admin.get(`/api/tea-requests/${id}`)).status).toBe(200);
+    const shown = await send(admin, 'post', `/api/tea-requests/${id}/seen`);
+    const opened = await send(admin, 'post', `/api/tea-requests/${id}/seen`, { open: true });
+    expect([shown.status, opened.status]).toEqual([200, 200]);
+    expect(opened.body).toMatchObject({ status: 'PENDING', seenAt: null });
+    expect((await agent.get(`/api/tea-requests/${id}`)).body).toMatchObject({ status: 'PENDING', seenAt: null });
+
+    // The tea shop taps the notification: Seen and Done.
+    const shop = await send(maker, 'post', `/api/tea-requests/${id}/seen`, { open: true });
+    expect(shop.body).toMatchObject({ status: 'ACCEPTED', seenBy: { id: makerId } });
+    expect((await agent.get(`/api/tea-requests/${id}`)).body).toMatchObject({ status: 'ACCEPTED', seenAt: shop.body.seenAt });
+  });
+
+  it('an administrator who accepts on purpose changes the status, but leaves no Seen receipt', async () => {
+    const admin = await signIn(app, await createUser(deps, { roles: ['Admin'] }));
+    const { id } = await employeeWithOrder();
+    const res = await send(admin, 'patch', `/api/tea-requests/${id}/status`, { status: 'ACCEPTED', expectedStatus: 'PENDING' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'ACCEPTED', seenAt: null });
+  });
+});
+
 describe('phone teaser text', () => {
   it('names no person and no drink, in every language', () => {
     expect(orderTeaserMessage('en', { kind: 'new' })).toEqual({ title: 'New order arrived', body: 'Tap to view details.' });

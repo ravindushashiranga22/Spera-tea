@@ -3,6 +3,8 @@ import {
   ADMIN_CORE_PERMISSIONS,
   PERMISSION_CATALOG,
   PERMISSION_CODES,
+  type PermissionCode,
+  countsAsTeaShop,
   effectivePermissions,
   isPermissionCode,
 } from '../src/permissions.js';
@@ -34,6 +36,14 @@ describe('permission catalog', () => {
     expect(isPermissionCode('MANAGE_EVERYTHING')).toBe(false);
     expect(isPermissionCode(undefined)).toBe(false);
     expect(isPermissionCode('create_tea_request')).toBe(false);
+  });
+});
+
+describe('countsAsTeaShop', () => {
+  it('is someone who works the queue and is not an administrator', () => {
+    expect(countsAsTeaShop(new Set<PermissionCode>(['MANAGE_TEA_REQUESTS', 'ACCEPT_TEA_REQUEST']))).toBe(true);
+    expect(countsAsTeaShop(new Set<PermissionCode>(['MANAGE_TEA_REQUESTS', 'ACCEPT_TEA_REQUEST', 'MANAGE_ROLES']))).toBe(false);
+    expect(countsAsTeaShop(new Set<PermissionCode>(['CREATE_TEA_REQUEST']))).toBe(false);
   });
 });
 

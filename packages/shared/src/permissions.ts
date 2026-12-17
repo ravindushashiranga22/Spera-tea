@@ -58,6 +58,16 @@ export const ADMIN_CORE_PERMISSIONS = [
   'MANAGE_PERMISSIONS',
 ] as const satisfies readonly PermissionCode[];
 
+/**
+ * Whether someone's sighting of an order counts as the tea shop's (docs/order-seen.md#who-counts-as-the-tea-shop):
+ * they work the queue and are not an administrator. Opening an order then tells the employee "Seen", and a
+ * waiting order "Done". An administrator (anyone who can manage roles) can still run the queue, but looking at
+ * orders changes nothing for the employee. Decided by permissions, never by role names.
+ */
+export function countsAsTeaShop(perms: { has(code: PermissionCode): boolean }): boolean {
+  return perms.has('MANAGE_TEA_REQUESTS') && !perms.has('MANAGE_ROLES');
+}
+
 /** Union of permission codes held by a set of roles; inactive roles contribute nothing. */
 export function effectivePermissions(
   roles: readonly { isActive: boolean; permissionCodes: readonly string[] }[],

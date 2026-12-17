@@ -1,12 +1,13 @@
 "use client"
 
 import { PushSettings } from "@/components/push-settings"
-import { scheduleState } from "@spera-tea/shared"
+import { countsAsTeaShop, scheduleState } from "@spera-tea/shared"
 import { Clock, Coffee, Inbox, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { useAuth } from "@/components/auth/auth-provider"
 import { PermissionGate } from "@/components/permission-gate"
 import { ErrorState, PageHeader } from "@/components/states"
 import { RequestDetailDialog } from "@/components/tea/request-dialogs"
@@ -105,10 +106,13 @@ function Board() {
   // Live: new requests and every status change (from any tea maker) refresh the board.
   useLiveRefresh(refresh)
 
-  // Opening an order counts as seeing it, and accepts it if it is still waiting (docs/order-seen.md).
+  // Opening an order counts as seeing it, and accepts it if it is still waiting (docs/order-seen.md) – but
+  // only for someone who counts as the tea shop. The server applies the same rule.
+  const { can } = useAuth()
+  const isShop = countsAsTeaShop({ has: can })
   const open = (r: TeaRequest) => {
     setDetail(r)
-    if (!r.seenAt || r.status === "PENDING") {
+    if (isShop && (!r.seenAt || r.status === "PENDING")) {
       void markSeen(r.id, false, true).then((order) => order && setDetail((d) => (d?.id === order.id ? order : d)))
     }
   }
@@ -145,14 +149,15 @@ function Board() {
   useEffect(() => {
     if (!linked) return
     let live = true
-    void markSeen(linked, true, true)
+    // Someone who is not the tea shop (an administrator) just reads the order.
+    void (isShop ? markSeen(linked, true, true) : Promise.resolve(null))
       // If the seen mark could not be saved, still show the order.
       .then((order) => order ?? api<TeaRequest>(`/tea-requests/${linked}`).catch(() => null))
       .then((order) => live && setLinkedOrder(order))
     return () => {
       live = false
     }
-  }, [linked])
+  }, [linked, isShop])
   const linkedDetail = linked && linkedOrder?.id === linked ? linkedOrder : null
   const closeDetail = () => {
     setDetail(null)

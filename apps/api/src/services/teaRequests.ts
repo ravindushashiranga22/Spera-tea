@@ -4,6 +4,7 @@ import {
   findTransition,
   isTerminal,
   type MarkTeaRequestSeenInput,
+  countsAsTeaShop,
   type UpdateTeaRequestStatusInput,
   REALTIME_EVENTS,
   type CreateTeaRequestInput,
@@ -431,8 +432,9 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
 
   // The status change and the requester's notification commit together.
   const { updated, notes } = await inTransaction(async () => {
-    // Acting on an order means the shop has seen it; the first sighting stays if there was one.
-    await TeaRequest.updateOne({ _id: id, status: current.status, seenAt: null }, { $set: { seenAt: now, seenBy: actor.user._id } });
+    // Acting on an order means the shop has seen it; the first sighting stays if there was one. Only someone who
+    // counts as the tea shop leaves the Seen receipt (an administrator acting on it does not).
+    if (countsAsTeaShop(actor.permissions)) await TeaRequest.updateOne({ _id: id, status: current.status, seenAt: null }, { $set: { seenAt: now, seenBy: actor.user._id } });
     const doc = await TeaRequest.findOneAndUpdate(
       { _id: id, status: current.status },
       {
@@ -466,6 +468,13 @@ export async function updateTeaRequestStatus(actor: AuthContext, id: string, inp
  * accepted (shown to the requester as "Done"). Idempotent: a repeat changes nothing.
  */
 export async function markTeaRequestSeen(actor: AuthContext, id: string, input: MarkTeaRequestSeenInput = {}) {
+  // Only the tea shop's own sighting counts. An administrator who can see the queue is not the tea shop, so
+  // their views change nothing for the employee (docs/order-seen.md#who-counts-as-the-tea-shop).
+  if (!countsAsTeaShop(actor.permissions)) {
+    const doc = await TeaRequest.findById(id).lean<TeaRequestLike>();
+    if (!doc) throw notFound('Tea request');
+    return { request: await toDto(actor, doc), changed: false, accepted: false };
+  }
   // Opened by a tea maker who may accept orders: a waiting order is accepted for them in the same step
   // (the requester sees "Done"). It goes through the normal status change, so the permission check, the
   // history entry, the requester's notification and the live update are the same as tapping Accept.

@@ -62,6 +62,26 @@ on the board marks it Seen but leaves it Waiting, so a board left open never acc
   before, the order keeps the state it has; nothing errors and nothing is recorded twice.
 - An order that has already moved on (Preparing, Ready) or finished is never changed.
 
+## Who counts as the tea shop
+
+Only the tea shop's own sighting tells the employee "Seen" or "Done". Someone counts as the tea shop when they
+work the queue (`MANAGE_TEA_REQUESTS`) and are **not an administrator** (do not hold `MANAGE_ROLES`). This is
+decided by permissions, never by role names: `countsAsTeaShop` in `packages/shared/src/permissions.ts`, applied by
+the server (`markTeaRequestSeen`, and the Seen receipt in `updateTeaRequestStatus`) and mirrored by the board so it
+does not send pointless requests.
+
+An administrator can still open the Tea shop board, read orders and open order links. None of that marks an order
+Seen or Done; the panel just shows the order. If an administrator taps Accept on purpose, the order is accepted
+(the employee sees Done) but no Seen receipt is left. One person holding both administrator and tea-maker rights
+counts as an administrator.
+
+### Checking it by hand
+
+1. Kamal orders. His card: **Waiting**, *Unseen by the tea shop*.
+2. An administrator opens the Tea shop board, leaves the card on screen, opens its details and opens
+   `/tea-shop?order=<id>`. Kamal's card still says **Waiting** and *Unseen*.
+3. The tea maker taps the phone notification. Kamal's card changes at once to **Done** and *Seen by the tea shop at …*.
+
 ## What counts as "seen"
 
 The first of these, while the order is still open (Waiting, Accepted, Preparing or Ready):
