@@ -1,28 +1,28 @@
 "use client"
 
-import { LIMITS, countsAsTeaShop, scheduleState } from "@spera-tea/shared"
-import { Loader2, MessageSquareText, BellRing, Check, type LucideIcon, PackageCheck, X } from "lucide-react"
+import { countsAsTeaShop, scheduleState } from "@spera-tea/shared"
+import { Loader2, MessageSquareText, BellRing, type LucideIcon, PackageCheck } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
-import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api"
 import type { RequestStatus, TeaRequest } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { RequestStatusBadge } from "./request-status"
 import { ScheduleBadge } from "./schedule"
 import { type Dictionary, dictionaries } from "@/i18n/dictionaries"
-import { useI18n, useT } from "@/i18n/provider"
+import { useI18n } from "@/i18n/provider"
 import { activeDictionary, apiErrorMessage } from "@/i18n/translate"
 import { formatDate } from "@/i18n/dates"
 
-/** The single next step for each open status, and the permission it needs (mirrors the API's status machine). */
-type Step = { to: RequestStatus; label: "accept" | "markReady" | "markDelivered"; icon: LucideIcon; permission: "ACCEPT_TEA_REQUEST" | "UPDATE_REQUEST_STATUS" }
+/**
+ * The one button a card may show, and the permission it needs (mirrors the API's status machine). Waiting
+ * orders have none: the tea shop opens the order (a tap on the card, or the phone notification), which
+ * accepts it (docs/order-seen.md). There is no Reject on the board.
+ */
+type Step = { to: RequestStatus; label: "markReady" | "markDelivered"; icon: LucideIcon; permission: "UPDATE_REQUEST_STATUS" }
 const NEXT: Partial<Record<RequestStatus, Step>> = {
-  PENDING: { to: "ACCEPTED", label: "accept", icon: Check, permission: "ACCEPT_TEA_REQUEST" },
   // Two-column board: accepted ("Done" for the employee) goes straight to delivered. Orders already preparing
   // or ready keep their remaining steps.
   ACCEPTED: { to: "DELIVERED", label: "markDelivered", icon: PackageCheck, permission: "UPDATE_REQUEST_STATUS" },
@@ -109,7 +109,6 @@ export function QueueCard({
   request: r,
   now,
   onChanged,
-  onReject,
   onOpen,
   onMove,
   moving = false,
@@ -117,7 +116,6 @@ export function QueueCard({
   request: TeaRequest
   now: number
   onChanged: () => void
-  onReject: (r: TeaRequest) => void
   onOpen: (r: TeaRequest) => void
   /** The board moves the card at once and sends the change (optimistic); without it the card waits. */
   onMove?: (r: TeaRequest, to: RequestStatus) => void
@@ -161,7 +159,8 @@ export function QueueCard({
       aria-labelledby={`req-${r.id}`}
       aria-busy={busy || undefined}
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs",
+        // The whole card opens the order (its name is the button; see the stretched area below).
+        "relative flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-xs transition-colors hover:bg-muted/40",
         waitingLong && "border-amber-400",
         due === "DUE_SOON" && "border-amber-400 ring-1 ring-amber-400/40",
         due === "DUE_NOW" && "border-orange-500 ring-2 ring-orange-500/40",
@@ -170,7 +169,11 @@ export function QueueCard({
       data-due={due ?? undefined}
     >
       <header className="flex items-start justify-between gap-2">
-        <button type="button" className="min-h-11 min-w-0 text-left sm:min-h-0" onClick={() => onOpen(r)}>
+        <button
+          type="button"
+          className="min-h-11 min-w-0 text-left after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring sm:min-h-0"
+          onClick={() => onOpen(r)}
+        >
           <h3 id={`req-${r.id}`} className="font-semibold underline-offset-4 hover:underline">
             #{r.requestNo} · {r.requester.fullName}
           </h3>
@@ -205,88 +208,14 @@ export function QueueCard({
           {ago(r.createdAt, now, t, locale)}
           {r.assignedTo && ` · ${r.assignedTo.fullName}`}
         </span>
-        {/* Phones: full-width buttons, the main action wider, with a clear gap from Reject. */}
-        <div className="flex w-full gap-3 sm:w-auto sm:gap-2">
-          {r.status === "PENDING" && can("REJECT_TEA_REQUEST") && (
-            <Button variant="destructive" size="sm" className="flex-1 sm:flex-none" disabled={busy} onClick={() => onReject(r)}>
-              <X aria-hidden /> {t.shop.reject}
-            </Button>
-          )}
-          {next && can(next.permission) && (
-            <Button size="sm" className="flex-[2] sm:flex-none" disabled={busy} onClick={advance}>
-              {busy ? <Loader2 className="animate-spin" aria-hidden /> : <next.icon aria-hidden />}
-              {t.shop[next.label]}
-            </Button>
-          )}
-        </div>
+        {/* Ready cards only: one full-width button on phones, above the card's tap area. */}
+        {next && can(next.permission) && (
+          <Button size="sm" className="relative z-10 w-full sm:w-auto" disabled={busy} onClick={advance}>
+            {busy ? <Loader2 className="animate-spin" aria-hidden /> : <next.icon aria-hidden />}
+            {t.shop[next.label]}
+          </Button>
+        )}
       </footer>
     </article>
-  )
-}
-
-export function RejectDialog({ request, onClose, onDone }: { request: TeaRequest | null; onClose: () => void; onDone: () => void }) {
-  return (
-    <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>{request && <RejectForm key={request.id} request={request} onClose={onClose} onDone={onDone} />}</DialogContent>
-    </Dialog>
-  )
-}
-
-function RejectForm({ request, onClose, onDone }: { request: TeaRequest; onClose: () => void; onDone: () => void }) {
-  const t = useT()
-  const [reason, setReason] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const submit = async () => {
-    if (!reason.trim()) {
-      setError(t.shop.reasonHint)
-      return
-    }
-    setBusy(true)
-    try {
-      await moveRequest(request, "REJECTED", reason.trim())
-      toast.success(t.shop.rejected(request.requestNo))
-      onDone()
-    } catch (err) {
-      toast.error(apiErrorMessage(activeDictionary(), err))
-      onDone()
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>
-          {t.shop.rejectTitle(request.requestNo, request.requester.fullName)}
-        </DialogTitle>
-        <DialogDescription>{t.shop.rejectText}</DialogDescription>
-      </DialogHeader>
-      <Field data-invalid={!!error}>
-        <FieldLabel htmlFor="reject-reason">{t.shop.reason}</FieldLabel>
-        <Textarea
-          id="reject-reason"
-          rows={2}
-          maxLength={LIMITS.reasonMax}
-          aria-invalid={!!error}
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value)
-            setError(null)
-          }}
-        />
-        <FieldDescription>{t.shop.reasonRequired}</FieldDescription>
-        {error && <FieldError>{error}</FieldError>}
-      </Field>
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose} disabled={busy}>
-          {t.shop.keepIt}
-        </Button>
-        <Button variant="destructive" onClick={submit} disabled={busy}>
-          {busy && <Loader2 className="animate-spin" aria-hidden />}
-          {t.shop.rejectRequest}
-        </Button>
-      </DialogFooter>
-    </>
   )
 }

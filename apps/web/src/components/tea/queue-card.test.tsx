@@ -10,10 +10,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), api: vi.fn() }))
 
 const { api } = await import("@/lib/api")
-const { QueueCard, RejectDialog, markSeen } = await import("./queue-card")
+const { QueueCard, markSeen } = await import("./queue-card")
 
 const QUEUE: PermissionCode[] = ["MANAGE_TEA_REQUESTS", "ACCEPT_TEA_REQUEST", "REJECT_TEA_REQUEST", "UPDATE_REQUEST_STATUS"]
-const card = (r = teaRequest(), handlers = { onChanged: vi.fn(), onReject: vi.fn(), onOpen: vi.fn() }) => {
+const card = (r = teaRequest(), handlers = { onChanged: vi.fn(), onOpen: vi.fn() }) => {
   render(<QueueCard request={r} now={Date.now()} {...handlers} />)
   return handlers
 }
@@ -32,16 +32,29 @@ describe("QueueCard", () => {
     expect(screen.getByText("Less sugar, room 4")).toBeTruthy()
   })
 
-  it("offers only the actions the user's permissions allow", () => {
-    held.current = ["MANAGE_TEA_REQUESTS", "ACCEPT_TEA_REQUEST"]
+  it("a waiting order has no Accept or Reject, even for someone allowed both", () => {
     card()
-    expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /Reject/ })).toBeNull()
+    // The order's name is the only button: opening it accepts it (docs/order-seen.md).
+    expect(screen.getAllByRole("button")).toHaveLength(1)
+  })
+
+  it("a tap on the order opens it", () => {
+    const h = card()
+    fireEvent.click(screen.getByRole("button", { name: /#1001 · Nimal Perera/ }))
+    expect(h.onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: teaRequest().id }))
+  })
+
+  it("offers only the actions the user's permissions allow", () => {
+    held.current = ["MANAGE_TEA_REQUESTS"]
+    card(teaRequest({ status: "ACCEPTED" }))
+    expect(screen.queryByRole("button", { name: "Mark delivered" })).toBeNull()
   })
 
   it("delivers an accepted order in one tap (two-column board)", () => {
     const onMove = vi.fn()
-    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onReject={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
+    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
     expect(screen.queryByRole("button", { name: "Start preparing" })).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Mark delivered" }))
     expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ status: "ACCEPTED" }), "DELIVERED")
@@ -55,12 +68,12 @@ describe("QueueCard", () => {
 
   it("sends the status it was showing, so a stale card cannot overwrite a newer change", async () => {
     vi.mocked(api).mockResolvedValue({})
-    const h = card()
-    fireEvent.click(screen.getByRole("button", { name: "Accept" }))
+    const h = card(teaRequest({ status: "ACCEPTED" }))
+    fireEvent.click(screen.getByRole("button", { name: "Mark delivered" }))
     await waitFor(() => expect(h.onChanged).toHaveBeenCalled())
     expect(api).toHaveBeenCalledWith(`/tea-requests/${teaRequest().id}/status`, {
       method: "PATCH",
-      body: { status: "ACCEPTED", expectedStatus: "PENDING" },
+      body: { status: "DELIVERED", expectedStatus: "ACCEPTED" },
     })
   })
 })
@@ -68,18 +81,18 @@ describe("QueueCard", () => {
 describe("QueueCard on the board", () => {
   it("hands the move to the board at once instead of waiting for the server", () => {
     const onMove = vi.fn()
-    render(<QueueCard request={teaRequest()} now={Date.now()} onChanged={vi.fn()} onReject={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
-    fireEvent.click(screen.getByRole("button", { name: "Accept" }))
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: teaRequest().id }), "ACCEPTED")
+    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onOpen={vi.fn()} onMove={onMove} />)
+    fireEvent.click(screen.getByRole("button", { name: "Mark delivered" }))
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: teaRequest().id }), "DELIVERED")
     expect(api).not.toHaveBeenCalled()
   })
 
   it("cannot be tapped again while its move is being saved", () => {
     const onMove = vi.fn()
-    render(<QueueCard request={teaRequest()} now={Date.now()} onChanged={vi.fn()} onReject={vi.fn()} onOpen={vi.fn()} onMove={onMove} moving />)
-    const accept = screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement
-    expect(accept.disabled).toBe(true)
-    fireEvent.click(accept)
+    render(<QueueCard request={teaRequest({ status: "ACCEPTED" })} now={Date.now()} onChanged={vi.fn()} onOpen={vi.fn()} onMove={onMove} moving />)
+    const deliver = screen.getByRole("button", { name: "Mark delivered" }) as HTMLButtonElement
+    expect(deliver.disabled).toBe(true)
+    fireEvent.click(deliver)
     expect(onMove).not.toHaveBeenCalled()
   })
 })
@@ -112,24 +125,5 @@ describe("markSeen", () => {
     expect(await markSeen(id)).toBeNull()
     await markSeen(id)
     expect(api).toHaveBeenCalledTimes(2)
-  })
-})
-
-describe("RejectDialog", () => {
-  it("requires a reason before rejecting", async () => {
-    const onDone = vi.fn()
-    render(<RejectDialog request={teaRequest()} onClose={vi.fn()} onDone={onDone} />)
-    fireEvent.click(screen.getByRole("button", { name: "Reject request" }))
-    expect(await screen.findByText(/Tell the employee why/)).toBeTruthy()
-    expect(api).not.toHaveBeenCalled()
-
-    vi.mocked(api).mockResolvedValue({})
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "  Out of milk  " } })
-    fireEvent.click(screen.getByRole("button", { name: "Reject request" }))
-    await waitFor(() => expect(onDone).toHaveBeenCalled())
-    expect(vi.mocked(api).mock.calls[0]![1]).toEqual({
-      method: "PATCH",
-      body: { status: "REJECTED", expectedStatus: "PENDING", reason: "Out of milk" },
-    })
   })
 })

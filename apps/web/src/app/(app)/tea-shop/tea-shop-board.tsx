@@ -11,7 +11,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { PermissionGate } from "@/components/permission-gate"
 import { ErrorState, PageHeader } from "@/components/states"
 import { RequestDetailDialog } from "@/components/tea/request-dialogs"
-import { QueueCard, RejectDialog, markSeen, moveRequest, useNow } from "@/components/tea/queue-card"
+import { QueueCard, markSeen, moveRequest, useNow } from "@/components/tea/queue-card"
 import { RequestStatusBadge, useItemsSummary } from "@/components/tea/request-status"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -96,7 +96,6 @@ function Board() {
   )
   const departments = useApi<Department[]>("/departments")
 
-  const [rejecting, setRejecting] = useState<TeaRequest | null>(null)
   const [detail, setDetail] = useState<TeaRequest | null>(null)
   const refresh = useCoalesced(() => {
     incoming.reload()
@@ -253,7 +252,6 @@ function Board() {
                     request={r}
                     now={now}
                     onChanged={refresh}
-                    onReject={setRejecting}
                     onOpen={open}
                     onMove={move}
                     moving={moves[r.id]?.saving === true && moves[r.id]?.from === r.updatedAt}
@@ -310,14 +308,6 @@ function Board() {
 
       <PushSettings description={t.push.shopDescription} />
 
-      <RejectDialog
-        request={rejecting}
-        onClose={() => setRejecting(null)}
-        onDone={() => {
-          setRejecting(null)
-          refresh()
-        }}
-      />
       <RequestDetailDialog request={detail ?? linkedDetail} onClose={closeDetail} showRequester />
     </>
   )

@@ -39,11 +39,13 @@ The board has two columns:
 
 | Column | Holds | Card button |
 |---|---|---|
-| **Incoming** | Waiting orders (the employee sees *Waiting*) | Accept, Reject |
+| **Incoming** | Waiting orders (the employee sees *Waiting*) | none: tap the card to open it |
 | **Ready** | Accepted orders (the employee sees *Done*) | **Mark delivered** |
 
-So an order goes Waiting → Accepted ("Done") → Delivered: opening it (or tapping Accept) moves it to Ready, and
-one tap delivers it. The status rules allow Accepted → Delivered directly (`packages/shared/src/status.ts`,
+So an order goes Waiting → Accepted ("Done") → Delivered: opening it (a tap anywhere on its card, or the phone
+notification) moves it to Ready, and one tap delivers it. Waiting cards have no Accept or Reject buttons, so a
+busy tea maker never has to press them. There is no Reject on the board any more; an employee can still cancel
+their own waiting order. The API's accept and reject rules are unchanged. The status rules allow Accepted → Delivered directly (`packages/shared/src/status.ts`,
 [database.md](database.md#request-status-machine)). The Preparing and Ready statuses still exist for older orders:
 an order already in Preparing shows in the Ready column with **Mark ready**, then **Mark delivered**. The order's
 stage bar has three steps: Waiting → Accepted (Done) → Delivered.
@@ -71,8 +73,7 @@ the server (`markTeaRequestSeen`, and the Seen receipt in `updateTeaRequestStatu
 does not send pointless requests.
 
 An administrator can still open the Tea shop board, read orders and open order links. None of that marks an order
-Seen or Done; the panel just shows the order. If an administrator taps Accept on purpose, the order is accepted
-(the employee sees Done) but no Seen receipt is left. One person holding both administrator and tea-maker rights
+Seen or Done; the panel just shows the order. One person holding both administrator and tea-maker rights
 counts as an administrator.
 
 ### Checking it by hand
@@ -90,7 +91,7 @@ The first of these, while the order is still open (Waiting, Accepted, Preparing 
 - the tea maker opens its details on the board;
 - its card is on screen on the tea shop board for about a second while the page is in front (a phone in a
   pocket or a background tab does not count);
-- the tea maker accepts, rejects or moves it on.
+- the tea maker moves it on (Mark delivered).
 
 Only the first sighting is kept (`seenAt`, `seenBy`). Seeing it again, or by another tea maker, changes nothing
 and sends nothing. A cancelled or finished order is never marked.
@@ -102,7 +103,7 @@ accepted before this feature existed have no receipt, so they show nothing rathe
 
 ## Lighter tea shop board on phones
 
-- **One tap moves a card.** Accept and Mark delivered move the card to its new column at once; the change is saved in the background. If the server refuses (someone else moved it first),
+- **One tap moves a card.** Mark delivered moves the card to its new column at once; the change is saved in the background. If the server refuses (someone else moved it first),
   the card goes back and the reason is shown. The card's button is disabled until the save finishes, so a
   double tap cannot send two changes.
 - **One reload per change.** Your own tap and its live echo used to reload the board twice; bursts within a
@@ -134,11 +135,11 @@ Use two browsers, or one normal and one private window, so the two people stay s
 2. In the other window, sign in as an employee (Kamal) and order a Milk Tea. His card says *Unseen by the tea
    shop*.
 3. The tea maker's phone shows "🔔 New order arrived · Tap to view details": no name, no drink.
-4. Tap it. The order opens in a panel with its details and no Accept or Reject buttons.
+4. Tap it. The order opens in a panel with its details.
 5. Kamal's card now says **Done** and *Seen by the tea shop at …* without refreshing. Switch his language to සිංහල or தமிழ்
    to check the text.
 6. Close the panel. The card is already in the **Ready** column with **Mark delivered**; a card that was only shown
-   on the board (not opened) is still in **Incoming** and has **Accept**.
+   on the board (not opened) is still in **Incoming**, with no buttons; tapping anywhere on it opens it.
 7. Tap **Mark delivered**. The card moves to *Finished today*, and Kamal's order moves to *Recently finished*.
 
 Automated tests: `apps/api/test/seen.api.test.ts`, the teaser and live-event cases in `push.api.test.ts` and
