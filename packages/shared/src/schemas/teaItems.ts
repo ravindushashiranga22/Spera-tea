@@ -30,7 +30,8 @@ export const updateTeaItemSchema = z
     nameI18n: localizedExtrasSchema(LIMITS.teaItemNameMax),
     description: optionalText(LIMITS.descriptionMax),
     descriptionI18n: localizedExtrasSchema(LIMITS.descriptionMax),
-    imageUrl: imageUrlSchema,
+    /** null removes the picture (the menu then shows a cup icon). */
+    imageUrl: imageUrlSchema.nullable(),
     isActive: z.boolean(),
     isAvailable: z.boolean(),
     maxQuantityPerRequest: z.number().int().min(1).max(LIMITS.quantityPerItemMax),
@@ -38,6 +39,14 @@ export const updateTeaItemSchema = z
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+
+/** Picture types an admin may upload for a menu item. */
+export const MENU_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export type MenuImageType = (typeof MENU_IMAGE_TYPES)[number];
+
+/** Where an uploaded menu picture is served from (same origin, through the web app's /api proxy). */
+export const menuImagePath = (id: string) => `/api/menu-images/${id}`;
+export const MENU_IMAGE_PATH = /^\/api\/menu-images\/([a-f0-9]{24})$/;
 
 export const teaItemListQuerySchema = z.strictObject({
   /** Honoured only for holders of MANAGE_TEA_MENU; everyone else sees the active menu. */

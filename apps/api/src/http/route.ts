@@ -92,6 +92,8 @@ export function mountRoutes(router: Router, routes: readonly RouteDef[], deps: A
         body: route.body ? route.body.parse(req.body ?? {}) : undefined,
       };
       const result = await route.handler(ctx as never);
+      // A handler that wrote its own response (a picture) is done.
+      if (res.headersSent) return;
       if (!result || result.body === undefined) {
         res.status(result?.status ?? 204).end();
       } else {

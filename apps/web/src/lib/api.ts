@@ -71,3 +71,25 @@ export function qs(params: Record<string, string | number | boolean | undefined 
   const s = search.toString()
   return s ? `?${s}` : ""
 }
+
+/** Uploads a menu picture as the raw request body (the API checks the bytes) and returns its address. */
+export async function uploadMenuImage(file: Blob): Promise<string> {
+  let res: Response
+  try {
+    res = await fetch("/api/tea-items/images", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": file.type },
+      body: file,
+      cache: "no-store",
+    })
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the server. Check your connection and try again.")
+  }
+  const data: unknown = await res.json().catch(() => undefined)
+  if (res.ok) return (data as { imageUrl: string }).imageUrl
+  const error = (data as { error?: { code?: ErrorCode; message?: string } })?.error
+  if (res.status === 401) unauthenticatedListeners.forEach((l) => l())
+  // Details are about the picture, not a form field: shown next to the picture instead.
+  throw new ApiError(res.status, error?.code ?? "INTERNAL_ERROR", error?.message ?? "The picture could not be uploaded.")
+}

@@ -53,10 +53,16 @@ Admins may edit `description` only.
 
 ### `teaItems`
 `name` (1–60, unique, case-insensitive; English), `nameI18n` / `descriptionI18n` (optional `{si?, ta?}`,
-same limits; blank falls back to English), `description` (≤300), `imageUrl` (optional, http(s) or `/` path),
+same limits; made automatically from the English, blank falls back to English), `description` (≤300),
+`imageUrl` (optional, http(s) or `/` path; uploads are `/api/menu-images/<id>`),
 `isActive` (shown on menu at all), `isAvailable` (temporarily out of stock),
 `maxQuantityPerRequest` (int 1–20, default 5), `sortOrder` (int).
 Index: `{isActive:1, isAvailable:1, sortOrder:1}`.
+
+### `menuImages`
+Uploaded menu pictures ([menu-images.md](menu-images.md)): `data` (bytes, ≤1 MB), `contentType`
+(`image/png` / `image/jpeg` / `image/webp`, read from the bytes), `size`, `createdBy`, `createdAt`.
+Deleted when no menu item uses it any more.
 
 ### `teaRequests`
 | Field | Type | Rules |

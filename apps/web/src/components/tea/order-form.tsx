@@ -243,10 +243,23 @@ export function OrderForm({
   )
 }
 
-/** Site-local images only (paths like /images/menu/x.png); other URLs fall back to an icon. */
+/**
+ * Site-local images only: built-in ones (/images/menu/x.png) and uploaded ones (/api/menu-images/<id>);
+ * other URLs fall back to an icon. Uploads are already small and need the user's session, so they skip
+ * Next's image optimiser (which fetches without the session).
+ */
 export function MenuImage({ item }: { item: Pick<TeaItem, "imageUrl"> }) {
   if (item.imageUrl?.startsWith("/") && !item.imageUrl.startsWith("//")) {
-    return <Image src={item.imageUrl} alt="" width={44} height={44} className="size-11 shrink-0 rounded-lg object-cover" />
+    return (
+      <Image
+        src={item.imageUrl}
+        alt=""
+        width={44}
+        height={44}
+        unoptimized={item.imageUrl.startsWith("/api/")}
+        className="size-11 shrink-0 rounded-lg object-cover"
+      />
+    )
   }
   return (
     <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden>

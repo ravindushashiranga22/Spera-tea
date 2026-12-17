@@ -54,6 +54,12 @@ const appFields = {
    */
   VAPID_PUBLIC_KEY: base64urlKey(65).optional(),
   VAPID_PRIVATE_KEY: base64urlKey(32).optional(),
+  /**
+   * Turns menu names and descriptions into Sinhala and Tamil (docs/menu-images.md#automatic-translation).
+   * `mymemory`: built-in dictionary, then the free MyMemory service (no key; only the English menu text is
+   * sent). `off`: built-in dictionary only.
+   */
+  TRANSLATION_SERVICE: z.enum(['mymemory', 'off']).default('mymemory'),
   /** Contact for push services about this sender: mailto:it@example.com or an https:// URL. */
   VAPID_SUBJECT: z
     .string()

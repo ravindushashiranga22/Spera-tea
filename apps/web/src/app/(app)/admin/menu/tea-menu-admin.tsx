@@ -1,14 +1,15 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { LIMITS, imageUrlSchema } from "@spera-tea/shared"
-import { Coffee, Loader2, Plus } from "lucide-react"
+import { LIMITS } from "@spera-tea/shared"
+import { ChevronDown, Coffee, Languages, Loader2, Plus } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 import { PermissionGate } from "@/components/permission-gate"
 import { EmptyState, ErrorState, PageHeader, TableSkeleton } from "@/components/states"
+import { ImageDropzone, type PictureChoice } from "@/components/tea/image-dropzone"
 import { MenuImage } from "@/components/tea/order-form"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -19,7 +20,7 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { useApi } from "@/hooks/use-api"
-import { api } from "@/lib/api"
+import { api, uploadMenuImage } from "@/lib/api"
 import { handleFormError } from "@/lib/form-errors"
 import type { TeaItem } from "@/lib/types"
 import { useI18n, useT } from "@/i18n/provider"
@@ -138,7 +139,6 @@ const formSchema = z.object({
   nameTa: z.string().trim().max(LIMITS.teaItemNameMax),
   descriptionSi: z.string().trim().max(LIMITS.descriptionMax),
   descriptionTa: z.string().trim().max(LIMITS.descriptionMax),
-  imageUrl: z.union([z.literal(""), imageUrlSchema]),
   maxQuantityPerRequest: z.number({ error: "Enter a number" }).int("Whole numbers only").min(1).max(LIMITS.quantityPerItemMax),
   sortOrder: z.number({ error: "Enter a number" }).int("Whole numbers only").min(0).max(10_000),
   isActive: z.boolean(),
@@ -146,13 +146,24 @@ const formSchema = z.object({
 })
 type FormValues = z.infer<typeof formSchema>
 
-const FIELDS = ["name", "description", "nameSi", "nameTa", "descriptionSi", "descriptionTa", "imageUrl", "maxQuantityPerRequest", "sortOrder", "isActive", "isAvailable"]
+const FIELDS = ["name", "description", "nameSi", "nameTa", "descriptionSi", "descriptionTa", "maxQuantityPerRequest", "sortOrder", "isActive", "isAvailable"]
 
 function TeaItemDialog({ value, onClose, onSaved }: { value: TeaItem | "new" | null; onClose: () => void; onSaved: () => void }) {
   const t = useT()
   const form = useForm<FormValues>({ resolver: zodResolver(formSchema) })
   const { errors, isSubmitting } = form.formState
   const existing = value && value !== "new" ? value : null
+  const [picture, setPicture] = useState<PictureChoice>({ kind: "keep" })
+  const [pictureError, setPictureError] = useState<string>()
+  const [showTranslations, setShowTranslations] = useState(false)
+  // Each time the dialog opens for an item, start from its saved picture with translations folded away.
+  const [openedFor, setOpenedFor] = useState(value)
+  if (openedFor !== value) {
+    setOpenedFor(value)
+    setPicture({ kind: "keep" })
+    setPictureError(undefined)
+    setShowTranslations(false)
+  }
 
   useEffect(() => {
     if (!value) return
@@ -163,7 +174,6 @@ function TeaItemDialog({ value, onClose, onSaved }: { value: TeaItem | "new" | n
       nameTa: existing?.nameI18n?.ta ?? "",
       descriptionSi: existing?.descriptionI18n?.si ?? "",
       descriptionTa: existing?.descriptionI18n?.ta ?? "",
-      imageUrl: existing?.imageUrl ?? "",
       maxQuantityPerRequest: existing?.maxQuantityPerRequest ?? 5,
       sortOrder: existing?.sortOrder ?? 0,
       isActive: existing?.isActive ?? true,
@@ -171,10 +181,24 @@ function TeaItemDialog({ value, onClose, onSaved }: { value: TeaItem | "new" | n
     })
   }, [value, existing, form])
 
-  const onSubmit = form.handleSubmit(async ({ imageUrl, nameSi, nameTa, descriptionSi, descriptionTa, ...rest }) => {
-    // The API keeps an existing image when imageUrl is left out. Blank translations fall back to English.
-    const body = { ...rest, nameI18n: { si: nameSi, ta: nameTa }, descriptionI18n: { si: descriptionSi, ta: descriptionTa }, ...(imageUrl ? { imageUrl } : {}) }
+  const onSubmit = form.handleSubmit(async ({ nameSi, nameTa, descriptionSi, descriptionTa, ...rest }) => {
+    // Sinhala and Tamil are made by the API from the English. Translations are sent only when someone changed
+    // them under "Edit translations"; a cleared one is made again automatically.
+    const dirty = form.formState.dirtyFields
+    const body: Record<string, unknown> = { ...rest }
+    if (dirty.nameSi || dirty.nameTa) body.nameI18n = { si: nameSi, ta: nameTa }
+    if (dirty.descriptionSi || dirty.descriptionTa) body.descriptionI18n = { si: descriptionSi, ta: descriptionTa }
     try {
+      if (picture.kind === "new") {
+        try {
+          body.imageUrl = await uploadMenuImage(picture.file)
+        } catch (err) {
+          setPictureError(err instanceof Error ? err.message : t.menu.imageUnreadable)
+          return
+        }
+      } else if (picture.kind === "remove" && existing?.imageUrl) {
+        body.imageUrl = null
+      }
       if (existing) await api(`/tea-items/${existing.id}`, { method: "PUT", body })
       else await api("/tea-items", { method: "POST", body })
       toast.success(existing ? t.menu.saved(rest.name) : t.menu.added(rest.name))
@@ -203,33 +227,60 @@ function TeaItemDialog({ value, onClose, onSaved }: { value: TeaItem | "new" | n
               <Textarea id="item-description" rows={2} maxLength={LIMITS.descriptionMax} {...form.register("description")} />
               <FieldError errors={[errors.description]} />
             </Field>
-            <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
-              <legend className="px-1 text-sm font-medium">{t.common.translations}</legend>
-              <p className="-mt-1 text-xs text-muted-foreground">{t.common.translationsHint}</p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="item-name-si">{t.menu.nameSi}</FieldLabel>
-                  <Input id="item-name-si" lang="si" placeholder="කිරි තේ" maxLength={LIMITS.teaItemNameMax} {...form.register("nameSi")} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="item-name-ta">{t.menu.nameTa}</FieldLabel>
-                  <Input id="item-name-ta" lang="ta" placeholder="பால் தேநீர்" maxLength={LIMITS.teaItemNameMax} {...form.register("nameTa")} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="item-desc-si">{t.menu.descriptionSi}</FieldLabel>
-                  <Textarea id="item-desc-si" lang="si" rows={2} maxLength={LIMITS.descriptionMax} {...form.register("descriptionSi")} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="item-desc-ta">{t.menu.descriptionTa}</FieldLabel>
-                  <Textarea id="item-desc-ta" lang="ta" rows={2} maxLength={LIMITS.descriptionMax} {...form.register("descriptionTa")} />
-                </Field>
-              </div>
-            </fieldset>
-            <Field data-invalid={!!errors.imageUrl}>
-              <FieldLabel htmlFor="item-image">{t.menu.imagePath}</FieldLabel>
-              <Input id="item-image" placeholder="/images/menu/green-tea.png" {...form.register("imageUrl")} />
-              <FieldDescription>{t.menu.imageHint}</FieldDescription>
-              <FieldError errors={[errors.imageUrl]} />
+            <p className="-mt-2 flex items-start gap-2 text-xs text-muted-foreground">
+              <Languages className="mt-px size-3.5 shrink-0" aria-hidden />
+              <span>
+                {t.menu.autoTranslated}{" "}
+                {existing && (
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-0.5 font-medium text-primary underline-offset-4 hover:underline"
+                    aria-expanded={showTranslations}
+                    aria-controls="item-translations"
+                    onClick={() => setShowTranslations((v) => !v)}
+                  >
+                    {showTranslations ? t.menu.hideTranslations : t.menu.editTranslations}
+                    <ChevronDown className={showTranslations ? "size-3 rotate-180" : "size-3"} aria-hidden />
+                  </button>
+                )}
+              </span>
+            </p>
+            {existing && showTranslations && (
+              <fieldset id="item-translations" className="flex flex-col gap-3 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-medium">{t.common.translations}</legend>
+                <p className="-mt-1 text-xs text-muted-foreground">{t.menu.translationsEditHint}</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="item-name-si">{t.menu.nameSi}</FieldLabel>
+                    <Input id="item-name-si" lang="si" maxLength={LIMITS.teaItemNameMax} {...form.register("nameSi")} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="item-name-ta">{t.menu.nameTa}</FieldLabel>
+                    <Input id="item-name-ta" lang="ta" maxLength={LIMITS.teaItemNameMax} {...form.register("nameTa")} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="item-desc-si">{t.menu.descriptionSi}</FieldLabel>
+                    <Textarea id="item-desc-si" lang="si" rows={2} maxLength={LIMITS.descriptionMax} {...form.register("descriptionSi")} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="item-desc-ta">{t.menu.descriptionTa}</FieldLabel>
+                    <Textarea id="item-desc-ta" lang="ta" rows={2} maxLength={LIMITS.descriptionMax} {...form.register("descriptionTa")} />
+                  </Field>
+                </div>
+              </fieldset>
+            )}
+            <Field data-invalid={!!pictureError}>
+              <FieldLabel>{t.menu.image}</FieldLabel>
+              <ImageDropzone
+                currentUrl={existing?.imageUrl}
+                value={picture}
+                onChange={(choice) => {
+                  setPictureError(undefined)
+                  setPicture(choice)
+                }}
+                error={pictureError}
+                disabled={isSubmitting}
+              />
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field data-invalid={!!errors.maxQuantityPerRequest}>

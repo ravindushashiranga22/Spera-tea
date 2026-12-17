@@ -149,7 +149,7 @@ phases that use them.
 | A13 | Reports | Requests are counted on the day they were placed, grouped in the viewer's browser time zone. Tea-maker figures credit each step to whoever took it; preparation time (accept → ready) to whoever accepted. Permissions cannot be created from the UI: they are capabilities the server code enforces (ADR-004); roles and their permission assignments are fully dynamic | api, web |
 | A14 | Admin navigation | "All requests" (monitoring) shows for users with `VIEW_ALL_REQUESTS` **and** `VIEW_REPORTS`, so tea makers keep only their own Request history page. Navigation is convenience only; the API enforces every permission | web |
 | A11 | Several tea makers at once | Supported: whoever accepts is recorded as `assignedTo`; any tea maker may take the next step (take-over), and the history records who did each step. Simultaneous clicks: one wins, the other gets `409 STALE_STATE` | `teaRequests` service |
-| A10 | Tea menu management UI | Admin screen `/admin/menu` (Phase 6): add, edit, show/hide, in stock/out of stock, max per order, position. Image = a site path under `public/images/menu`; external URLs show a cup icon | web |
+| A10 | Tea menu management UI | Admin screen `/admin/menu` (Phase 6): add, edit, show/hide, in stock/out of stock, max per order, position. Picture = drag-and-drop upload stored in MongoDB, or a built-in `public/images/menu` path; Sinhala/Tamil made automatically ([menu-images.md](menu-images.md)) | web |
 
 Any of these can be changed by answering differently; A3–A6 are data/config and need no code change
 except A3/A4.

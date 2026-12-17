@@ -13,6 +13,10 @@ export const LIMITS = {
   descriptionMax: 300,
   teaItemNameMax: 60,
   imageUrlMax: 500,
+  /** An uploaded menu picture as stored (the browser shrinks it to 512 px first). */
+  menuImageBytesMax: 1_000_000,
+  /** The picture an admin picks, before the browser shrinks it. */
+  menuImageSourceBytesMax: 5_000_000,
   quantityPerItemMax: 20,
   requestItemsMax: 5,
   instructionsMax: 300,

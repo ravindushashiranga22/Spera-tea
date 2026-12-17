@@ -84,7 +84,9 @@ Departments (also the `department` on employee rows) carry optional `nameI18n: {
 |---|---|---|---|
 | GET | `/tea-items` | `?includeInactive=true` only with `MANAGE_TEA_MENU` | session |
 | POST | `/tea-items` | `createTeaItemSchema` | `MANAGE_TEA_MENU` |
-| PUT | `/tea-items/:id` | `updateTeaItemSchema` | `MANAGE_TEA_MENU` |
+| PUT | `/tea-items/:id` | `updateTeaItemSchema` (`imageUrl: null` removes the picture); Sinhala/Tamil made from the English ([menu-images.md](menu-images.md)) | `MANAGE_TEA_MENU` |
+| POST | `/tea-items/images` | raw PNG/JPEG/WebP body, ≤1 MB, type checked from the bytes → `{imageUrl}` | `MANAGE_TEA_MENU` |
+| GET | `/menu-images/:id` | an uploaded menu picture | session |
 
 Tea items (and the item snapshots on requests) carry optional `nameI18n` / `descriptionI18n: {si?, ta?}`; only `si` and `ta` keys are accepted.
 

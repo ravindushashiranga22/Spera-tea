@@ -8,7 +8,10 @@ import {
   markTeaRequestSeenSchema,
   updateTeaRequestStatusSchema,
 } from '@spera-tea/shared';
+import express from 'express';
+import { LIMITS, MENU_IMAGE_TYPES } from '@spera-tea/shared';
 import { idParams, sessionRoute, type RouteDef } from '../http/route.js';
+import { getMenuImage, saveMenuImage } from '../services/menuImages.js';
 import { createTeaItem, listTeaItems, updateTeaItem } from '../services/teaItems.js';
 import { cancelTeaRequest, createTeaRequest, getTeaRequest, listTeaRequests, markTeaRequestSeen, updateTeaRequestStatus } from '../services/teaRequests.js';
 
@@ -26,12 +29,37 @@ export function teaItemRoutes(): RouteDef[] {
     sessionRoute({
       method: 'post', path: '/tea-items', tag: 'Tea items', summary: 'Add a menu item.',
       permissions: ['MANAGE_TEA_MENU'], body: createTeaItemSchema,
-      async handler({ req, auth, body }) { return { status: 201, body: await createTeaItem(auth, body, req) }; },
+      async handler({ req, auth, body, deps }) { return { status: 201, body: await createTeaItem(auth, body, req, deps.translator) }; },
+    }),
+    sessionRoute({
+      method: 'post', path: '/tea-items/images', tag: 'Tea items',
+      summary: 'Upload a menu picture: the raw PNG, JPEG or WebP file as the body (up to 1 MB). Returns its imageUrl to save on the item.',
+      permissions: ['MANAGE_TEA_MENU'],
+      // Only this route reads a binary body; everything else stays JSON-only with a small limit.
+      before: [express.raw({ type: [...MENU_IMAGE_TYPES], limit: LIMITS.menuImageBytesMax })],
+      async handler({ req, auth, deps }) {
+        const saved = await saveMenuImage(auth, req.body);
+        deps.logger.info('menu picture uploaded', { requestId: req.requestId, userId: String(auth.user._id), size: saved.size, contentType: saved.contentType });
+        return { status: 201, body: { imageUrl: saved.imageUrl } };
+      },
+    }),
+    sessionRoute({
+      method: 'get', path: '/menu-images/:id', tag: 'Tea items', summary: 'A menu picture (any signed-in user).',
+      params: idParams,
+      async handler({ res, params }) {
+        const image = await getMenuImage(params.id);
+        // A picture never changes under its id, so the browser may keep it (privately) for a long time.
+        res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+        res.setHeader('Content-Type', image.contentType);
+        res.setHeader('Content-Disposition', 'inline');
+        res.status(200).end(image.data);
+        return undefined;
+      },
     }),
     sessionRoute({
       method: 'put', path: '/tea-items/:id', tag: 'Tea items', summary: 'Edit a menu item, its availability or limits.',
       permissions: ['MANAGE_TEA_MENU'], params: idParams, body: updateTeaItemSchema,
-      async handler({ req, auth, params, body }) { return { body: await updateTeaItem(auth, params.id, body, req) }; },
+      async handler({ req, auth, params, body, deps }) { return { body: await updateTeaItem(auth, params.id, body, req, deps.translator) }; },
     }),
   ];
 }
